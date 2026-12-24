@@ -1,0 +1,158 @@
+"
+I test that a baseline is read from its source as Metacello reads it, that none of its code runs, and that the reader says what it cannot follow.
+"
+Class {
+	#name : 'SbomBaselineReaderTest',
+	#superclass : 'TestCase',
+	#category : 'SBOM-Tests-Checkout',
+	#package : 'SBOM-Tests',
+	#tag : 'Checkout'
+}
+
+{ #category : 'running' }
+SbomBaselineReaderTest >> namesOf: aCollection [
+
+	^ (aCollection collect: [ :each | each name ]) sorted asArray
+]
+
+{ #category : 'running' }
+SbomBaselineReaderTest >> read: aString [
+
+	^ self read: aString with: #(  )
+]
+
+{ #category : 'running' }
+SbomBaselineReaderTest >> read: aString with: pairs [
+	"The baseline whose main method has aString as its body, with more methods given as selector and source"
+
+	| sources |
+	sources := Dictionary newFromPairs: pairs.
+	sources at: #baseline: put: 'baseline: spec
+
+	<baseline>
+	' , aString.
+	^ SbomBaselineReader readSources: sources name: 'Tool' pharo: 14
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testAgreesWithMetacello [
+	"The baselines of this image, read by both. Those that need a value of the running system must say so."
+
+	BaselineOf allSubclasses do: [ :each |
+			| baseline |
+			baseline := SbomBaselineReader readClass: each.
+			baseline doubts ifEmpty: [
+					| version |
+					version := each version.
+					self assert: each name -> (self namesOf: baseline packages) equals: each name -> (self namesOf: version packages).
+					self assert: each name -> (self namesOf: baseline projects) equals: each name -> (self namesOf: version projects) ] ]
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testCodeDoesNotRun [
+
+	| baseline |
+	Smalltalk globals removeKey: #SbomPlanted ifAbsent: [ ].
+	baseline := self read:
+		            'Smalltalk at: #SbomPlanted put: true. self class environment at: #SbomPlanted put: true. spec package: ''Tool'''.
+	self deny: (Smalltalk globals includesKey: #SbomPlanted).
+	self assertEmpty: baseline doubts
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testDoubts [
+	"What could change the baseline and cannot be followed is said"
+
+	#( 'spec package: OSPlatform current name' 'OSPlatform current isWindows ifTrue: [ spec package: ''W'' ]'
+	   'Other new baseline: spec' 'spec unheardOf: ''W''' ) do: [ :each | self assert: (self read: each) doubts size equals: 1 ]
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testMethodThatCallsItself [
+
+	self denyEmpty: (self read: 'self again: spec' with: #( #again: 'again: spec self again: spec' )) doubts
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testMethodsOfTheBaseline [
+
+	| baseline |
+	baseline := self
+		            read: 'self json: spec. #( ''A'' ''B'' ) do: [ :each | spec package: ''Tool-'' , each ]'
+		            with:
+			            #( #json: 'json: spec spec baseline: ''NeoJSON'' with: [ spec repository: ''github://svenvc/NeoJSON:'' , self version ]'
+			               #version 'version ^ ''v17''' ).
+	self assert: (baseline entryNamed: 'NeoJSON') address equals: 'github://svenvc/NeoJSON:v17'.
+	self assert: (self namesOf: baseline packages) equals: #( 'Tool-A' 'Tool-B' ).
+	self assertEmpty: baseline doubts
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testPackagesAndGroups [
+
+	| baseline |
+	baseline := self read: 'spec for: #common do: [
+		spec package: ''Tool''; package: ''Tool-Tests'' with: [ spec requires: #( ''Tool'' ) ].
+		spec group: ''default'' with: ''Tool''; group: ''Tests'' with: #( ''Tool-Tests'' ) ]'.
+	self assert: (self namesOf: baseline packages) equals: #( 'Tool' 'Tool-Tests' ).
+	self assert: (baseline entryNamed: 'Tool-Tests') needs asArray equals: #( 'Tool' ).
+	self assert: (self namesOf: (baseline entriesReachedFrom: nil)) equals: #( 'Tool' ).
+	self assert: (self namesOf: (baseline entriesReachedFrom: #( 'Tests' ))) equals: #( 'Tool' 'Tool-Tests' ).
+	self assertEmpty: baseline doubts
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testProjects [
+
+	| baseline json |
+	baseline := self read: 'spec
+		baseline: ''NeoJSON'' with: [ spec repository: ''github://svenvc/NeoJSON:v17/repository''; loads: #core ];
+		project: ''Other'' with: [ spec className: ''BaselineOfNeoCSV''; repository: ''github://svenvc/NeoCSV'' ]'.
+	json := baseline entryNamed: 'NeoJSON'.
+	self assert: json isProject.
+	self assert: json baselineName equals: 'NeoJSON'.
+	self assert: json address equals: 'github://svenvc/NeoJSON:v17/repository'.
+	self assert: json loads equals: #( 'core' ).
+	self assert: (baseline entryNamed: 'Other') baselineName equals: 'NeoCSV'
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testSameRepository [
+
+	self
+		assert:
+			((self read: 'spec baseline: ''Part'' with: [ spec repository: (self packageRepositoryURLForSpec: spec) ]') entryNamed: 'Part')
+				address
+		equals: SbomBaselineReader sameRepository
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testVersionOfPharoAsked [
+
+	self
+		assert: (self namesOf: (self read: '| major | major := SystemVersion current major.
+			major < 14 ifTrue: [ spec package: ''Old'' ] ifFalse: [ spec package: ''New'' ]') packages)
+		equals: #( 'New' )
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testVersionsOfPharo [
+	"The attribute of another version is left out, and the most precise attribute has the last word whatever the order in the method"
+
+	| baseline |
+	baseline := self read: 'spec for: #''pharo14.x'' do: [ spec baseline: ''A'' with: [ spec repository: ''github://a/a:new'' ] ].
+		spec for: #common do: [ spec baseline: ''A'' with: [ spec repository: ''github://a/a:old'' ] ].
+		spec for: #( #''pharo13.x'' ) do: [ spec package: ''Old'' ].
+		spec for: (self pharoVersionsFrom: 12) do: [ spec package: ''New'' ]'.
+	self assert: (baseline entryNamed: 'A') address equals: 'github://a/a:new'.
+	self assert: (self namesOf: baseline packages) equals: #( 'New' )
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testWithoutDefaultGroupEverythingIsLoaded [
+
+	self
+		assert:
+		(self namesOf: ((self read: 'spec package: ''A''; package: ''B''. spec group: ''Few'' with: ''A''') entriesReachedFrom: nil))
+		equals: #( 'A' 'B' )
+]
