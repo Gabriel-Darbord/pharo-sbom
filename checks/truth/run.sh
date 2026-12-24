@@ -79,7 +79,7 @@ run_case() { # name, version, iceberg, recorded, baseline, address, loads, prete
 	pharo "$2" "$folder" "Metacello new baseline: 'SBOM'; repository: 'tonel://$source_folder'; load: 'Checks'.
 ((Smalltalk at: #SbomTruthCheck) in: '$folder' asFileReference) load.
 Smalltalk snapshot: true andQuit: true." load || true
-	[ -f "$folder/loaded.txt" ] || { echo "$1: the load failed, see $folder/load.log"; return; }
+	[ -f "$folder/loaded.txt" ] || { echo "$1: the load failed, see $folder/load.log"; tail -n 20 "$folder/load.log"; return; }
 
 	while IFS='|' read -r key url reference _; do
 		printf '%s|%s\n' "$key" "$(truth_of "$url" "$reference" "$folder" | paste -sd '|' -)"
@@ -94,6 +94,16 @@ Smalltalk snapshot: true andQuit: true." load || true
 work="$(mkdir -p "$1" && cd "$1" && pwd)"
 shift
 
+# One image starts alone: Pharo makes its folder of preferences, and fails when
+# another image makes the same folder at that moment.
+version="$(compgen -A variable IMAGE_ | tail -n 1)"
+version="${version#IMAGE_}"
+rm -rf "$work/start"
+mkdir -p "$work/start"
+copy_image "$version" "$work/start"
+pharo "$version" "$work/start" "nil" start || { cat "$work/start/start.log"; exit 1; }
+rm -rf "$work/start"
+
 while IFS='|' read -r -a fields; do
 	name="${fields[0]:-}"
 	case "$name" in '' | '#'*) continue ;; esac
@@ -107,8 +117,6 @@ done < "$here/cases.txt"
 wait
 
 # One image more reads all the results, those of an earlier run too.
-version="$(compgen -A variable IMAGE_ | tail -n 1)"
-version="${version#IMAGE_}"
 rm -rf "$work/report" "$work/report.md" "$work/problems.txt"
 mkdir -p "$work/report"
 copy_image "$version" "$work/report"
