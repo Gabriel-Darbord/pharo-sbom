@@ -56,9 +56,13 @@ check() { # version
 	return "$failed"
 }
 
-# Each version is checked apart, so they can share the time.
+# The first image runs alone: Pharo makes folders next to the image, and fails
+# when another image makes the same folder at that moment. The others can then
+# share the time.
+check 1.4 > "$folder/check-1.4.log" 2>&1 &
+wait "$!" || failed=1
 pids=()
-for version in 1.4 1.5 1.6 1.7; do
+for version in 1.5 1.6 1.7; do
 	while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-2}" ]; do sleep 0.2; done
 	check "$version" > "$folder/check-$version.log" 2>&1 &
 	pids+=("$!")
