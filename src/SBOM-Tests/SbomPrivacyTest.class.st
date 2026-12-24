@@ -41,6 +41,16 @@ SbomPrivacyTest >> testRepositoryOfPharo [
 ]
 
 { #category : 'tests' }
+SbomPrivacyTest >> testRepositoryOfThisLibrary [
+	"The document names it as the tool, so to hide the project would refuse every document"
+
+	| project |
+	project := self projectAt: 'github://Gabriel-Darbord/pharo-sbom:main/src'.
+	(SbomPrivacy network: SbomNetwork forbidden) protect: { project }.
+	self deny: project isHidden
+]
+
+{ #category : 'tests' }
 SbomPrivacyTest >> testRepositoryThatTheServerHides [
 
 	| shown hidden other |

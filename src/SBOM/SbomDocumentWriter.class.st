@@ -342,7 +342,7 @@ SbomDocumentWriter >> tools [
 	| links |
 	links := { (self dictionaryWith: {
 			          ('type' -> 'vcs').
-			          ('url' -> 'https://github.com/Gabriel-Darbord/pharo-sbom') }) }.
+			          ('url' -> Sbom repositoryUrl) }) }.
 	(self has: '1.5') ifFalse: [
 			^ { (self dictionaryWith: {
 					   ('vendor' -> 'Gabriel-Darbord').

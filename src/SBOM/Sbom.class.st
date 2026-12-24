@@ -32,6 +32,13 @@ Class {
 	#tag : 'Model'
 }
 
+{ #category : 'accessing' }
+Sbom class >> repositoryUrl [
+	"Where this library comes from. Each document names it as the tool that made the document."
+
+	^ 'https://github.com/Gabriel-Darbord/pharo-sbom'
+]
+
 { #category : 'configuring' }
 Sbom >> allowNetwork [
 

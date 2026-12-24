@@ -93,7 +93,7 @@ SbomPlantedRepository >> commit: pairs at: aDateAndTime [
 	index
 		addAll;
 		writeToDisk.
-	signature := repository signatureWithName: 'Somebody' email: 'somebody@example.org' dateTime: aDateAndTime.
+	signature := LGitSignature name: 'Somebody' email: 'somebody@example.org' when: aDateAndTime.
 	commit := LGitCommitBuilder of: repository.
 	commit
 		tree: (LGitTree of: repository fromId: index writeTreeAndReturnOid);

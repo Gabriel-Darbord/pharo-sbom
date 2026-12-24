@@ -73,6 +73,19 @@ SbomComponent >> displayName [
 ]
 
 { #category : 'accessing' }
+SbomComponent >> facts [
+	"What is said about me, as text, and how it is known, by its name"
+
+	^ OrderedDictionary new
+		  at: 'origin' put: (provenance collect: [ :origin | origin repositoryUrl ifNil: [ origin kind asString ] ]);
+		  at: 'commit' put: commit;
+		  at: 'version' put: version;
+		  at: 'licence' put: licence;
+		  at: 'hash' put: contentHash;
+		  yourself
+]
+
+{ #category : 'accessing' }
 SbomComponent >> gaps [
 	"What is not known about me and should be, as facts by their name. A bill is complete when no component has any."
 

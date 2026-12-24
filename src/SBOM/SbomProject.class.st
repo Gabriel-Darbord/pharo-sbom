@@ -140,6 +140,14 @@ SbomProject >> displayName [
 ]
 
 { #category : 'accessing' }
+SbomProject >> facts [
+
+	^ super facts
+		  at: 'dependencies' put: (dependencies collect: [ :each | ', ' join: (needs collect: [ :need | need displayName ]) sorted ]);
+		  yourself
+]
+
+{ #category : 'accessing' }
 SbomProject >> gaps [
 
 	| gaps |

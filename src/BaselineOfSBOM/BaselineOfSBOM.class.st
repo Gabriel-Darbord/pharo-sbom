@@ -27,11 +27,13 @@ BaselineOfSBOM >> baseline: spec [
 	spec for: #common do: [
 			spec
 				package: 'SBOM';
-				package: 'SBOM-Tests' with: [ spec requires: #( 'SBOM' ) ];
+				package: 'SBOM-Command' with: [ spec requires: #( 'SBOM' ) ];
+				package: 'SBOM-UI' with: [ spec requires: #( 'SBOM' ) ];
+				package: 'SBOM-Tests' with: [ spec requires: #( 'default' ) ];
 				package: 'SBOM-Checks' with: [ spec requires: #( 'SBOM' ) ].
 			spec
 				group: 'Core' with: #( 'SBOM' );
-				group: 'default' with: #( 'Core' );
+				group: 'default' with: #( 'Core' 'SBOM-Command' 'SBOM-UI' );
 				group: 'Tests' with: #( 'default' 'SBOM-Tests' );
 				group: 'Checks' with: #( 'default' 'SBOM-Checks' ) ]
 ]

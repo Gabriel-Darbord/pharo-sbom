@@ -65,7 +65,8 @@ SbomLibrary >> gaps [
 SbomLibrary >> initialize [
 
 	super initialize.
-	files := OrderedDictionary new
+	files := OrderedDictionary new.
+	licence := SbomFact unknownBecause: 'Nobody looks for the licence of native code'
 ]
 
 { #category : 'testing' }

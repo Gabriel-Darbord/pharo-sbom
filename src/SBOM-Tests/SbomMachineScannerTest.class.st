@@ -9,6 +9,13 @@ Class {
 	#tag : 'Machine'
 }
 
+{ #category : 'accessing' }
+SbomMachineScannerTest >> defaultTimeLimit [
+	"Pharo computes the hash of each native library, which takes long on a slow computer"
+
+	^ 3 minutes
+]
+
 { #category : 'running' }
 SbomMachineScannerTest >> scanFiles: aCollection [
 	"The components of a machine whose folder has these files"

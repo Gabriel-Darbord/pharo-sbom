@@ -1,6 +1,7 @@
 "
 I decide which projects a bill may name. A repository is public when one of these is true:
 - the build of Pharo loads it. `SbomPrivacy class>>#repositoriesOfPharo` lists them;
+- it is the repository of this library, which each bill names as its tool;
 - its server shows it to somebody it does not know;
 - Monticello downloaded it from GitHub, which it does without a name or a password.
 
@@ -32,7 +33,7 @@ SbomPrivacy class >> repositoriesOfPharo [
 	"What the builds of Pharo 13, 14 and 15 load. These are public, and an image can hold them at a commit that no server was asked about."
 
 	^ #( 'pharo-ai/graph-algorithms' 'pharo-contributions/athens-svg' 'pharo-contributions/geometry' 'pharo-graphics/numericscales'
-	     'pharo-graphics/rtree' 'pharo-graphics/roassal' 'pharo-graphics/roassallayouts' 'pharo-project/pharo' 'pharo-spec/newtools'
+	     'pharo-graphics/rtree' 'pharo-graphics/roassal' 'pharo-graphics/roassallayouts' 'pharo-project/pharo' 'pharo-spec/newtools' 'pharo-spec/newtools-documentbrowser'
 	     'pharo-spec/scriptabledebugger' 'pharo-spec/spec' 'pharo-vcs/iceberg' 'pharo-vcs/libgit2-pharo-bindings'
 	     'pharo-vcs/tonel' 'pillar-markup/microdown' ) collect: [ :each | 'github.com/' , each ] as: Set
 ]
@@ -70,6 +71,8 @@ SbomPrivacy >> publicityOf: aProject [
 	aProject provenance isUnknown ifTrue: [ ^ aProject provenance ].
 	(self class repositoriesOfPharo includes: aProject origin key) ifTrue: [
 		^ SbomFact read: true from: 'The build of Pharo loads this repository' ].
+	aProject origin key = (SbomOrigin fromAddress: Sbom repositoryUrl) key ifTrue: [
+		^ SbomFact read: true from: 'This is the library that made the bill' ].
 	(network referencesOf: aProject origin) ifNotNil: [ ^ SbomFact read: true from: 'The server shows the repository to everybody' ].
 	(self wasDownloaded: aProject) ifTrue: [
 		^ SbomFact compute: true from: 'Monticello downloaded the project from GitHub without a name or a password' ].

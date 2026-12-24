@@ -31,6 +31,13 @@ SbomMachine >> gaps [
 	^ gaps
 ]
 
+{ #category : 'initialization' }
+SbomMachine >> initialize [
+
+	super initialize.
+	licence := SbomFact unknownBecause: 'Nobody looks for the licence of native code'
+]
+
 { #category : 'accessing' }
 SbomMachine >> kind [
 

@@ -50,6 +50,13 @@ SbomFact >> certainty [
 	^ certainty
 ]
 
+{ #category : 'enumerating' }
+SbomFact >> collect: aBlock [
+	"The same fact with what aBlock answers for my value"
+
+	^ self ifKnown: [ self class new setValue: (aBlock value: value) certainty: certainty explanation: explanation ]
+]
+
 { #category : 'accessing' }
 SbomFact >> explanation [
 
