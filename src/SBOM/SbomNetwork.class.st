@@ -57,15 +57,15 @@ SbomNetwork >> canAsk: anOrigin [
 SbomNetwork >> commitOf: anOrigin [
 	"The commit that the tag, the branch or the commit of anOrigin names now. Without any, it is the one of the main branch."
 
-	| reference references name |
+	| reference served name |
 	anOrigin isGit ifFalse: [ ^ SbomFact unknownBecause: 'The project is not in a git repository on a server' ].
 	reference := anOrigin reference.
 	(reference isNotNil and: [ SbomCommit isCommitId: reference ]) ifTrue: [
 		^ SbomFact read: reference from: 'The address names the commit' ].
-	references := (self referencesOf: anOrigin) ifNil: [ ^ SbomFact unknownBecause: self silence ].
-	name := reference ifNil: [ references headBranch ].
+	served := (self referencesOf: anOrigin) ifNil: [ ^ SbomFact unknownBecause: self silence ].
+	name := reference ifNil: [ served headBranch ].
 	name ifNil: [ ^ SbomFact unknownBecause: 'The server does not say which branch is the main one' ].
-	^ (references commitNamed: name)
+	^ (served commitNamed: name)
 		  ifNil: [ self commitWithDigits: name in: anOrigin ]
 		  ifNotNil: [ :commit | SbomFact compute: commit from: 'The server says that ' , name , ' names this commit now' ]
 ]

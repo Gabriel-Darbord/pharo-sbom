@@ -1,3 +1,6 @@
+"
+I test which projects a bill may name, and that all others get an alias.
+"
 Class {
 	#name : 'SbomPrivacyTest',
 	#superclass : 'TestCase',

@@ -1,3 +1,6 @@
+"
+I test how a CycloneDX file is read and written again: every key stays, in its order, and a file cannot make the reader create objects.
+"
 Class {
 	#name : 'SbomDocumentTest',
 	#superclass : 'TestCase',

@@ -1,3 +1,6 @@
+"
+I plant private things in texts, and test that each one is found and that public texts pass.
+"
 Class {
 	#name : 'SbomLeakCheckTest',
 	#superclass : 'TestCase',

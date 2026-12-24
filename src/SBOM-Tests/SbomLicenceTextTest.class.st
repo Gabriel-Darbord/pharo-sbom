@@ -1,3 +1,6 @@
+"
+I test that a licence file is recognised only when it holds the whole text of a licence and nothing that changes it.
+"
 Class {
 	#name : 'SbomLicenceTextTest',
 	#superclass : 'TestCase',

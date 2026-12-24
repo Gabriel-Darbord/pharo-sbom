@@ -1,11 +1,15 @@
+"
+I make whole bills, of an image and of a folder, and test what people read in them: nothing private, and the same file for the same image.
+"
 Class {
 	#name : 'SbomTest',
 	#superclass : 'TestCase',
 	#instVars : [
 		'planted'
 	],
-	#category : 'SBOM-Tests',
-	#package : 'SBOM-Tests'
+	#category : 'SBOM-Tests-Facade',
+	#package : 'SBOM-Tests',
+	#tag : 'Facade'
 }
 
 { #category : 'tests' }
@@ -72,7 +76,7 @@ SbomTest >> testFolder [
 	self assert: subject licence value equals: 'MIT'.
 	self assert: subject contentHash isKnown.
 	self assert: subject commit isKnown.
-	self assert: (subject packages collect: [ :each | each name ]) asArray equals: #( 'BaselineOfTool' 'Tool-Core' ).
+	self assert: (subject packages collect: [ :each | each name ] as: Array) equals: #( 'BaselineOfTool' 'Tool-Core' ).
 	self assert: bill isComplete.
 	self assertEmpty: bill unknownLicences
 ]
@@ -91,7 +95,7 @@ SbomTest >> testImage [
 
 	| bill |
 	bill := (Sbom new image: self image) ofImage.
-	self assert: (bill projects collect: [ :each | each displayName ]) asArray equals: #( 'pharo' 'public' 'private-project-1' ).
+	self assert: (bill projects collect: [ :each | each displayName ] as: Array) equals: #( 'pharo' 'public' 'private-project-1' ).
 	self assert: bill subject isNil.
 	self deny: bill isComplete.
 	self assert: bill name equals: 'Pharo image'.

@@ -1,3 +1,6 @@
+"
+I run the command on a planted project, as the command line does, and test its exit status and what it writes.
+"
 Class {
 	#name : 'SbomCommandTest',
 	#superclass : 'TestCase',

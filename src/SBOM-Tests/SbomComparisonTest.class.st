@@ -1,3 +1,6 @@
+"
+I test what a comparison of two CycloneDX files says: components added, removed and changed.
+"
 Class {
 	#name : 'SbomComparisonTest',
 	#superclass : 'TestCase',
@@ -52,7 +55,7 @@ SbomComparisonTest >> testPackages [
 { #category : 'tests' }
 SbomComparisonTest >> testSame [
 
-	self assert: (self compare: '{"name":"a"}' with: '{"name":"a"}') isEmpty
+	self assertEmpty: (self compare: '{"name":"a"}' with: '{"name":"a"}')
 ]
 
 { #category : 'tests' }

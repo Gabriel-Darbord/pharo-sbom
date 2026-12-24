@@ -74,5 +74,5 @@ SbomMachineScannerTest >> testThisMachine [
 	image := SbomImage new.
 	components := (SbomMachineScanner version: image machineVersion directory: image machineDirectory) components.
 	self assert: components first version isKnown.
-	self assert: (components allButFirst allSatisfy: [ :each | each isLibrary ])
+	components allButFirst do: [ :each | self assert: each isLibrary ]
 ]

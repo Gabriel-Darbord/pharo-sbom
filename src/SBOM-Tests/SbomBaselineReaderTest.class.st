@@ -52,10 +52,10 @@ SbomBaselineReaderTest >> testAgreesWithMetacello [
 SbomBaselineReaderTest >> testCodeDoesNotRun [
 
 	| baseline |
-	Smalltalk globals removeKey: #SbomPlanted ifAbsent: [ ].
+	self class environment removeKey: #SbomPlanted ifAbsent: [ ].
 	baseline := self read:
 		            'Smalltalk at: #SbomPlanted put: true. self class environment at: #SbomPlanted put: true. spec package: ''Tool'''.
-	self deny: (Smalltalk globals includesKey: #SbomPlanted).
+	self deny: (self class environment includesKey: #SbomPlanted).
 	self assertEmpty: baseline doubts
 ]
 

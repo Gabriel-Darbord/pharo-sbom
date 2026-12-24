@@ -74,20 +74,14 @@ SbomChange >> setComponent: aComponent aspect: aString before: aCollection after
 SbomChange >> writeOn: aStream [
 	"A single value as `old -> new`, and a list by what it won and lost"
 
-	aStream
-		<< component displayName;
-		<< ' ';
-		<< aspect;
-		<< ': '.
+	aStream << component displayName << ' ' << aspect << ': '.
 	(before size > 1 or: [ after size > 1 ])
 		ifTrue: [
-				((after difference: before) collect: [ :each | '+' , each ]) asArray
-				, ((before difference: after) collect: [ :each | '-' , each ]) asArray
+				((after difference: before) collect: [ :each | '+' , each ] as: Array)
+				, ((before difference: after) collect: [ :each | '-' , each ] as: Array)
 					do: [ :each | aStream << each ]
 					separatedBy: [ aStream space ] ]
 		ifFalse: [
-				aStream
-					<< (before ifEmpty: [ 'nothing' ] ifNotEmpty: [ before first ]);
-					<< ' -> ';
-					<< (after ifEmpty: [ 'nothing' ] ifNotEmpty: [ after first ]) ]
+				aStream << (before ifEmpty: [ 'nothing' ] ifNotEmpty: [ before first ]) << ' -> '
+				<< (after ifEmpty: [ 'nothing' ] ifNotEmpty: [ after first ]) ]
 ]

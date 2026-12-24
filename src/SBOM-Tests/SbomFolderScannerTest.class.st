@@ -105,14 +105,14 @@ SbomFolderScannerTest >> testDependenciesOfDependencies [
 		       tag: 'v1'.
 	head := tool commit: (tool baseline: 'Tool' body: (self baselineNeeding: 'github://owner/lib:v1/src' named: 'Lib')).
 	components := self components.
-	self assert: (components collect: [ :each | each commit value ]) asArray equals: {
+	self assert: (components collect: [ :each | each commit value ] as: Array) equals: {
 			head.
 			lib.
 			base }.
-	self assert: (components collect: [ :each | self namesOf: each needs ]) asArray equals: #( #( 'lib' ) #( 'base' ) #(  ) ).
+	self assert: (components collect: [ :each | self namesOf: each needs ] as: Array) equals: #( #( 'lib' ) #( 'base' ) #(  ) ).
 	self assert: (self namesOf: components first packages) equals: #( 'BaselineOfTool' 'Tool-Core' ).
 	self assert: components second systems asArray equals: #( 'pharo14.x' ).
-	self assert: (components allSatisfy: [ :each | each gaps isEmpty ])
+	components do: [ :each | self assertEmpty: each gaps ]
 ]
 
 { #category : 'tests' }

@@ -101,9 +101,7 @@ SbomComparison >> take: aBlock of: aNewComponent in: olds [
 SbomComparison >> write: aCollection mark: aString on: aStream [
 
 	aCollection do: [ :each |
-			aStream
-				<< aString;
-				<< each displayName.
+			aStream << aString << each displayName.
 			each version ifNotNil: [ :version |
 					aStream
 						space;

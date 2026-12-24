@@ -1,3 +1,6 @@
+"
+I test the version, the licence and the hash of a project, from planted repositories.
+"
 Class {
 	#name : 'SbomDetailsTest',
 	#superclass : 'TestCase',

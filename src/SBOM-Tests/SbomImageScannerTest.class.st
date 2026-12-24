@@ -72,7 +72,7 @@ SbomImageScannerTest >> testChangedPackage [
 	(image addPackage: 'Tool-Core' from: 'github://owner/tool:v1.0.0/src' at: laterTime) isChanged: true.
 	image addPackage: 'Tool-Tests' from: 'github://owner/tool:v1.0.0/src' at: laterTime.
 	tool := self componentNamed: 'tool'.
-	self assert: (tool changedPackages collect: [ :each | each name ]) asArray equals: #( 'Tool-Core' )
+	self assert: (tool changedPackages collect: [ :each | each name ] as: Array) equals: #( 'Tool-Core' )
 ]
 
 { #category : 'tests' }

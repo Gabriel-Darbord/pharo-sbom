@@ -1,3 +1,6 @@
+"
+I test what a bill becomes in each version of CycloneDX.
+"
 Class {
 	#name : 'SbomDocumentWriterTest',
 	#superclass : 'TestCase',

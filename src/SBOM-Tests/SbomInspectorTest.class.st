@@ -1,3 +1,6 @@
+"
+I test the tables that the inspector shows for a bill and for a component, without opening a window.
+"
 Class {
 	#name : 'SbomInspectorTest',
 	#superclass : 'TestCase',

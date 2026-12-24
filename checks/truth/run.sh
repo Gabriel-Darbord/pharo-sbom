@@ -9,6 +9,9 @@
 #   IMAGE_130=/path/Pharo.image VM_130=/path/pharo IMAGE_140=... VM_140=... 
 #
 # JOBS says how many images run at the same time (2 without it).
+#
+# It then writes report.md in <folder>, and fails when a commit in a bill is
+# wrong, when an unknown one has no reason, or when a project is lost.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -86,7 +89,7 @@ Smalltalk snapshot: true andQuit: true." load || true
 	[ -s "$folder/result.json" ] && echo "$1: done" || echo "$1: the measure failed, see $folder/measure.log"
 }
 
-[ $# -ge 1 ] || { sed -n '2,11p' "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,14p' "$0"; exit 2; }
 work="$(mkdir -p "$1" && cd "$1" && pwd)"
 shift
 mkdir -p "$work/clones"
@@ -102,3 +105,20 @@ while IFS='|' read -r -a fields; do
 		"${fields[6]:-}" "${fields[7]:-}" "${fields[8]:-false}" < /dev/null &
 done < "$here/cases.txt"
 wait
+
+# One image more reads all the results, those of an earlier run too.
+version="$(compgen -A variable IMAGE_ | tail -n 1)"
+version="${version#IMAGE_}"
+rm -rf "$work/report"
+mkdir -p "$work/report"
+copy_image "$version" "$work/report"
+pharo "$version" "$work/report" "Metacello new baseline: 'SBOM'; repository: 'tonel://$source_folder'; load: 'Checks'.
+| report |
+report := (Smalltalk at: #SbomTruthReport) in: '$work' asFileReference.
+'$work/report.md' asFileReference ensureDelete; writeStreamDo: [ :stream | stream nextPutAll: report markdown ].
+'$work/problems.txt' asFileReference ensureDelete; writeStreamDo: [ :stream |
+	report problems do: [ :each | stream nextPutAll: each; lf ] ]." report
+rm -rf "$work"/report/Pharo.* "$work"/report/*.sources
+[ -f "$work/problems.txt" ] || { echo "The report failed, see $work/report/report.log"; exit 1; }
+cat "$work/report.md" "$work/problems.txt"
+[ ! -s "$work/problems.txt" ]
