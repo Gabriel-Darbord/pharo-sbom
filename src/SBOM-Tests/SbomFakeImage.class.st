@@ -119,6 +119,12 @@ SbomFakeImage >> initialize [
 ]
 
 { #category : 'accessing' }
+SbomFakeImage >> licenceText [
+
+	^ 'Pharo has its own text'
+]
+
+{ #category : 'accessing' }
 SbomFakeImage >> machineDirectory [
 
 	^ folder / 'machine'
@@ -162,4 +168,10 @@ SbomFakeImage >> register: aBaselineName at: anAddress declaring: aCollection [
 SbomFakeImage >> registrations [
 
 	^ registrations
+]
+
+{ #category : 'accessing' }
+SbomFakeImage >> repositoryFolders [
+
+	^ #(  )
 ]

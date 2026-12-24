@@ -31,7 +31,8 @@ Class {
 		'owners',
 		'baselines',
 		'requests',
-		'pending'
+		'pending',
+		'filesOfProjects'
 	],
 	#category : 'SBOM-Checkout',
 	#package : 'SBOM',
@@ -92,6 +93,24 @@ SbomFolderScanner >> claim: aBaselineName for: aProject [
 					 'Two repositories offer BaselineOf' , aBaselineName , ', and Metacello takes one of them when it loads') ]
 ]
 
+{ #category : 'accessing' }
+SbomFolderScanner >> clone [
+	"The clone that holds the folder, or nil"
+
+	^ clone
+]
+
+{ #category : 'accessing' }
+SbomFolderScanner >> codeOf: aPackage in: aProject [
+	"The code of a package at the commit of its project, or nil. The files of a dependency hold only its baselines, so its code comes from its history."
+
+	| source commits |
+	source := (self filesOf: aProject) ifNil: [ ^ nil ].
+	aProject == self root ifTrue: [ ^ source packageFiles codeOf: aPackage name ].
+	commits := network historyOf: aProject origin.
+	^ commits codeOf: aPackage name in: source directory at: (commits commitNamed: aProject commit value)
+]
+
 { #category : 'private' }
 SbomFolderScanner >> commitOfRoot [
 
@@ -114,15 +133,21 @@ SbomFolderScanner >> components [
 ]
 
 { #category : 'private' }
-SbomFolderScanner >> filesOf: aProject [
-	"The files of a project at its commit, or nil"
+SbomFolderScanner >> downloadFilesOf: aProject [
 
 	| commits |
-	aProject == self root ifTrue: [ ^ files ].
 	(aProject origin isNil or: [ aProject commit isUnknown ]) ifTrue: [ ^ nil ].
 	commits := (network historyOf: aProject origin) ifNil: [ ^ nil ].
 	^ (commits commitNamed: aProject commit value) ifNotNil: [ :commit |
 		  commits filesAt: commit directory: aProject origin directory ]
+]
+
+{ #category : 'accessing' }
+SbomFolderScanner >> filesOf: aProject [
+	"The files of a project at its commit, or nil. Those of the folder are the ones on the disk."
+
+	aProject == self root ifTrue: [ ^ files ].
+	^ filesOfProjects at: aProject ifAbsentPut: [ self downloadFilesOf: aProject ]
 ]
 
 { #category : 'configuring' }
@@ -195,6 +220,7 @@ SbomFolderScanner >> initialize [
 	owners := Dictionary new.
 	baselines := Dictionary new.
 	requests := Dictionary new.
+	filesOfProjects := IdentityDictionary new.
 	pending := OrderedCollection new
 ]
 

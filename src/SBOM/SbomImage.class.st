@@ -43,6 +43,22 @@ SbomImage >> classNameFor: aName [
 ]
 
 { #category : 'accessing' }
+SbomImage >> clones [
+	"The clones on this computer that the image was loaded from: those of Iceberg, and the folders that Metacello was given"
+
+	| folders |
+	folders := self repositoryFolders asOrderedCollection.
+	self packages do: [ :package |
+		package origins select: [ :each | each isDisk ] thenDo: [ :each | folders add: each location asFileReference ] ].
+	^ (folders asSet
+		   collect: [ :each |
+				   [ SbomClone around: each ]
+					   on: Error
+					   do: [ nil ] ]
+		   as: OrderedCollection) reject: [ :each | each isNil ]
+]
+
+{ #category : 'accessing' }
 SbomImage >> codeOf: aPackage [
 	"I read a package once: I serve for one bill, which takes a few moments"
 
@@ -178,4 +194,16 @@ SbomImage >> registrations [
 				   address: (each repositoryDescriptions ifEmpty: [ '' ] ifNotEmpty: [ :addresses | addresses first ]);
 				   loads: (each projectSpec loads ifNotNil: [ :loads | loads asArray collect: [ :load | load asString ] ]);
 				   yourself ]) sorted: #name ascending
+]
+
+{ #category : 'private' }
+SbomImage >> repositoryFolders [
+	"Iceberg can know a repository without its files"
+
+	^ IceRepository registry asArray
+		  collect: [ :each |
+				  [ each location asFileReference ]
+					  on: Error
+					  do: [ nil ] ]
+		  thenReject: [ :each | each isNil ]
 ]

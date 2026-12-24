@@ -215,6 +215,14 @@ SbomHistory >> setRepository: aGitRepository [
 	codes := Dictionary new
 ]
 
+{ #category : 'accessing' }
+SbomHistory >> tagsAt: aCommitId [
+	"The names of the tags that point to the commit"
+
+	^ (repository tags asArray collect: [ :each | each asString withoutPrefix: 'refs/tags/' ]) select: [ :each |
+		  (self revision: 'refs/tags/' , each) ifNil: [ false ] ifNotNil: [ :found | found id hexString = aCommitId ] ]
+]
+
 { #category : 'private' }
 SbomHistory >> tips [
 	"The commits of all branches and tags. A tag can name something else than a commit, so git is asked for the commit behind it."

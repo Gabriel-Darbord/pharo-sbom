@@ -71,6 +71,7 @@ SbomImageScanner >> components [
 	image packages do: [ :each | self place: each ].
 	self describeProjects.
 	self useIcebergCommits.
+	self publishNamesOfPharo.
 	others := (projects values copyWithout: pharo) sorted: [ :one :other |
 			          one name = other name
 				          ifTrue: [ one reference <= other reference ]
@@ -235,6 +236,17 @@ SbomImageScanner >> provenanceOf: aPackage [
 	(aPackage commit isNotNil or: [ self isOneRepository: kept ]) ifTrue: [
 		^ SbomFact read: kept first from: 'The image kept the address of the load' ].
 	^ SbomFact unknownBecause: 'The image keeps several addresses for the package, and nothing says which one served'
+]
+
+{ #category : 'private' }
+SbomImageScanner >> publishNamesOfPharo [
+	"A package without an address stays unnamed, because it can come from a private repository. The names that Pharo's own baselines give are public."
+
+	| declared |
+	declared := self packagesDeclaredByPharo.
+	projects values
+		select: [ :each | each provenance isUnknown and: [ each packages allSatisfy: [ :package | declared includes: package name ] ] ]
+		thenDo: [ :each | each publicity: (SbomFact read: true from: 'The baselines of Pharo declare its packages') ]
 ]
 
 { #category : 'private' }

@@ -152,3 +152,10 @@ SbomBill >> subject: aProject [
 
 	subject := aProject
 ]
+
+{ #category : 'accessing' }
+SbomBill >> unknownLicences [
+	"The components without a known licence. This is no gap: most libraries come without their licence, and a licence can be a text that no list knows."
+
+	^ self everything select: [ :each | each licence isUnknown ]
+]

@@ -54,6 +54,32 @@ Sbom >> billOf: components [
 		  yourself
 ]
 
+{ #category : 'private' }
+Sbom >> describe: projects from: aScanner [
+
+	| sources details clones |
+	clones := aScanner clone ifNil: [ #(  ) ] ifNotNil: [ :clone | { clone } ].
+	sources := SbomSources clones: clones network: network.
+	details := SbomDetails sources: sources network: network.
+	[
+		projects do: [ :each | details describe: each code: [ :package | aScanner codeOf: package in: each ] ].
+		projects first licence: (details licenceIn: (aScanner filesOf: projects first)) ] ensure: [ sources release ]
+]
+
+{ #category : 'private' }
+Sbom >> describe: projects in: anImage [
+	"The commit of Pharo names its code. The other projects can hold changes, so their code gets a hash."
+
+	| sources details |
+	sources := SbomSources image: anImage network: network.
+	details := SbomDetails sources: sources network: network.
+	[
+		projects do: [ :each |
+				each isPharo
+					ifTrue: [ each licence: (SbomLicenceText on: anImage licenceText) licence ]
+					ifFalse: [ details describe: each code: [ :package | anImage codeOf: package ] ] ] ] ensure: [ sources release ]
+]
+
 { #category : 'configuring' }
 Sbom >> groups: aCollection [
 	"The groups of a folder to load. Without them, the default one."
@@ -83,11 +109,14 @@ Sbom >> locate: projects [
 
 	| checkout |
 	checkout := SbomCheckoutEvidence image: image network: network.
-	projects do: [ :each |
-			(checkout provenanceOf: each) ifNotNil: [ :provenance |
-					each
-						provenance: provenance;
-						name: provenance value name ] ]
+	projects select: [ :each | each origin isNotNil and: [ each origin isDisk ] ] thenDo: [ :each |
+			(checkout provenanceOf: each)
+				ifNil: [
+				each provenance: (SbomFact unknownBecause: 'The project was loaded from a folder, and nothing names a server for it') ]
+				ifNotNil: [ :provenance |
+						each
+							provenance: provenance;
+							name: provenance value name ] ]
 ]
 
 { #category : 'configuring' }
@@ -101,15 +130,18 @@ Sbom >> name: aString [
 Sbom >> ofFolder: aFileReference [
 	"The bill of the project in the folder. Its dependencies are the ones that a load would take now."
 
-	| projects |
+	| scanner projects |
+	scanner := SbomFolderScanner new
+		           folder: aFileReference asFileReference;
+		           network: network;
+		           pharoVersion: pharoVersion;
+		           baselines: baselines;
+		           groups: groups;
+		           yourself.
 	^ [
-		  projects := (SbomFolderScanner new
-			               folder: aFileReference asFileReference;
-			               network: network;
-			               pharoVersion: pharoVersion;
-			               baselines: baselines;
-			               groups: groups;
-			               yourself) components.
+		  projects := scanner components.
+		  self protect: projects.
+		  self describe: projects from: scanner.
 		  (self billOf: projects allButFirst)
 			  subject: projects first;
 			  yourself ] ensure: [ network release ]
@@ -117,6 +149,7 @@ Sbom >> ofFolder: aFileReference [
 
 { #category : 'accessing' }
 Sbom >> ofImage [
+	"The bill of the image"
 
 	^ [ self billOf: self scanImage ] ensure: [ network release ]
 ]
@@ -129,17 +162,31 @@ Sbom >> pharoVersion: aNumber [
 ]
 
 { #category : 'private' }
+Sbom >> protect: projects [
+
+	| privacy |
+	privacy := SbomPrivacy network: network.
+	showsPrivate
+		ifTrue: [ privacy judge: projects ]
+		ifFalse: [ privacy protect: projects ]
+]
+
+{ #category : 'private' }
 Sbom >> scanImage [
 
-	| components projects |
+	| components projects packages |
 	components := (SbomImageScanner on: image) components.
 	projects := components select: [ :each | each isProject ].
+	packages := components reject: [ :each | each isProject ].
 	(SbomCommitFinder image: image network: network) findIn: projects.
 	self locate: projects.
 	projects := SbomProjectMerger merge: projects.
 	(SbomDependencyGraph projects: projects baselines: [ :each | image baselineNamed: each ]) connect.
-	^ projects , (components reject: [ :each | each isProject ])
-	  , (SbomMachineScanner version: image machineVersion directory: image machineDirectory) components
+	self protect: projects.
+	self describe: projects in: image.
+	packages do: [ :each |
+		each contentHash: (SbomFact compute: (image codeOf: each package) sha256 from: 'The SHA-256 of the code of the package') ].
+	^ projects , packages , (SbomMachineScanner version: image machineVersion directory: image machineDirectory) components
 ]
 
 { #category : 'configuring' }
