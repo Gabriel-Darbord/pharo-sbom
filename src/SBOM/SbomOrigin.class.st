@@ -110,12 +110,13 @@ SbomOrigin class >> fromPlainAddress: aString [
 
 { #category : 'private' }
 SbomOrigin class >> fromUrl: aString scheme: aScheme [
-	"An address of git or of a file repository. What stands before @ in its host is a user name, perhaps with a password."
+	"An address of git or of a file repository. What stands before @ in its host is a user name, perhaps with a password. A port matters for the web only: a page at another port is another page."
 
 	| slash host path |
 	(#( 'file' 'tonel' 'filetree' 'gitlocal' 'gitfiletree' 'directory' ) includes: aScheme) ifTrue: [ ^ self disk: aString ].
 	slash := aString indexOf: $/ ifAbsent: [ aString size + 1 ].
-	host := (((aString first: slash - 1) splitOn: $@) last splitOn: $:) first.
+	host := ((aString first: slash - 1) splitOn: $@) last.
+	(#( 'http' 'https' ) includes: aScheme) ifFalse: [ host := (host splitOn: $:) first ].
 	path := ((aString allButFirst: slash - 1) splitOn: [ :each | '?#' includes: each ]) first.
 	host ifEmpty: [ ^ self other ].
 	((#( 'ssh' 'git' 'git+https' ) includes: aScheme) or: [
@@ -128,9 +129,10 @@ SbomOrigin class >> fromUrl: aString scheme: aScheme [
 { #category : 'private' }
 SbomOrigin class >> gitHost: aHost path: aPath [
 
-	| path |
+	| host path |
+	host := aHost asLowercase.
 	path := aPath trimBoth: [ :each | each = $/ ].
-	^ self new setKind: #git host: aHost asLowercase path: (path withoutSuffix: '.git')
+	^ self new setKind: #git host: (self sshHosts at: host ifAbsent: [ host ]) path: (path withoutSuffix: '.git')
 ]
 
 { #category : 'instance creation' }
@@ -144,6 +146,14 @@ SbomOrigin class >> pharo [
 	"The repository of Pharo, at no particular commit"
 
 	^ self new setKind: #pharo host: 'github.com' path: 'pharo-project/pharo'
+]
+
+{ #category : 'private' }
+SbomOrigin class >> sshHosts [
+	"The hosts that answer SSH on the port of HTTPS, for networks that block the usual one, and the host each stands for"
+
+	^ Dictionary newFromPairs:
+		  #( 'ssh.github.com' 'github.com' 'altssh.gitlab.com' 'gitlab.com' 'altssh.bitbucket.org' 'bitbucket.org' )
 ]
 
 { #category : 'accessing' }
@@ -187,6 +197,13 @@ SbomOrigin >> isGitHub [
 SbomOrigin >> isPharo [
 
 	^ kind = #pharo
+]
+
+{ #category : 'testing' }
+SbomOrigin >> isUseless [
+	"Whether the address names neither a repository nor a folder"
+
+	^ kind = #other
 ]
 
 { #category : 'testing' }

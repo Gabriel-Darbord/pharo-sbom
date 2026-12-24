@@ -56,10 +56,13 @@ SbomFact >> explanation [
 	^ explanation
 ]
 
-{ #category : 'evaluating' }
+{ #category : 'enumerating' }
 SbomFact >> ifKnown: aBlock [
+	"What aBlock answers for my value, or myself when I am unknown"
 
-	^ self isKnown ifTrue: [ aBlock cull: value ]
+	^ self isKnown
+		  ifTrue: [ aBlock cull: value ]
+		  ifFalse: [ self ]
 ]
 
 { #category : 'evaluating' }
