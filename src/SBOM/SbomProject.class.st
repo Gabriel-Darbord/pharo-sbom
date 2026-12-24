@@ -3,6 +3,10 @@ I am the code of one git repository at one commit: Pharo itself, or a project Me
 
 `references` are the tags or branches that were asked for. They say what someone wanted, not what was loaded.
 
+`isDeclared` says that I am known from a baseline that somebody read, and not from an image. My packages are then the ones that a load would take, and `systems` the versions of Pharo that my baselines name.
+
+`dependencies` is a fact on whether everything I need is listed. It is unknown when a baseline could not be read to its end. In an image this loses only who needs whom. For a declared project it can lose a component, so it is a gap.
+
 `publicity` is a fact on whether everyone can read the repository. Until it is known to be true, I am private: a bill calls me by my `alias`, such as `private-project-1`, and holds neither my name, nor my address, nor the names of my packages.
 "
 Class {
@@ -14,7 +18,10 @@ Class {
 		'references',
 		'loads',
 		'publicity',
-		'alias'
+		'alias',
+		'dependencies',
+		'isDeclared',
+		'systems'
 	],
 	#category : 'SBOM-Model',
 	#package : 'SBOM',
@@ -46,6 +53,21 @@ SbomProject >> addBaselineName: aString [
 ]
 
 { #category : 'adding' }
+SbomProject >> addDoubt: aString of: aBaselineName [
+	"Something in a baseline could not be followed"
+
+	| reason |
+	reason := String streamContents: [ :stream |
+			          stream
+				          nextPutAll: 'BaselineOf';
+				          nextPutAll: aBaselineName;
+				          nextPutAll: ' is not fully understood: ';
+				          nextPutAll: aString ].
+	dependencies isKnown ifTrue: [ dependencies := SbomFact unknownBecause: reason ].
+	self addNote: reason
+]
+
+{ #category : 'adding' }
 SbomProject >> addLoads: aCollection for: aBaselineName [
 
 	| kept |
@@ -54,9 +76,21 @@ SbomProject >> addLoads: aCollection for: aBaselineName [
 ]
 
 { #category : 'adding' }
-SbomProject >> addReference: aString [
+SbomProject >> addPackage: aPackage [
 
-	(references includes: aString) ifFalse: [ references add: aString ]
+	(packages anySatisfy: [ :each | each name = aPackage name ]) ifFalse: [ packages add: aPackage ]
+]
+
+{ #category : 'adding' }
+SbomProject >> addReference: aStringOrNil [
+
+	(aStringOrNil isNil or: [ references includes: aStringOrNil ]) ifFalse: [ references add: aStringOrNil ]
+]
+
+{ #category : 'adding' }
+SbomProject >> addSystems: aCollection [
+
+	aCollection do: [ :each | (systems includes: each) ifFalse: [ systems add: each ] ]
 ]
 
 { #category : 'accessing' }
@@ -88,6 +122,18 @@ SbomProject >> changedPackages [
 ]
 
 { #category : 'accessing' }
+SbomProject >> dependencies [
+
+	^ dependencies
+]
+
+{ #category : 'accessing' }
+SbomProject >> dependencies: aFact [
+
+	dependencies := aFact
+]
+
+{ #category : 'accessing' }
 SbomProject >> displayName [
 
 	^ alias ifNil: [ name ]
@@ -101,6 +147,7 @@ SbomProject >> gaps [
 	self isHidden ifTrue: [ gaps at: 'origin' put: publicity ].
 	provenance isUnknown ifTrue: [ gaps at: 'origin' put: provenance ].
 	commit isUnknown ifTrue: [ gaps at: 'commit' put: commit ].
+	(isDeclared and: [ dependencies isUnknown ]) ifTrue: [ gaps at: 'dependencies' put: dependencies ].
 	^ gaps
 ]
 
@@ -112,6 +159,9 @@ SbomProject >> initialize [
 	baselineNames := SortedCollection new.
 	references := SortedCollection new.
 	loads := Dictionary new.
+	systems := SortedCollection new.
+	isDeclared := false.
+	dependencies := SbomFact read: true from: 'The baselines say what the project needs'.
 	publicity := SbomFact unknownBecause: 'Nobody asked the server whether everyone can read the repository'
 ]
 
@@ -120,6 +170,18 @@ SbomProject >> isAt: anOrigin [
 	"Whether anOrigin is my repository, whatever its tag"
 
 	^ provenance isKnown and: [ self origin key = anOrigin key ]
+]
+
+{ #category : 'testing' }
+SbomProject >> isDeclared [
+
+	^ isDeclared
+]
+
+{ #category : 'accessing' }
+SbomProject >> isDeclared: aBoolean [
+
+	isDeclared := aBoolean
 ]
 
 { #category : 'testing' }
@@ -213,4 +275,10 @@ SbomProject >> referenceAsked [
 SbomProject >> references [
 
 	^ references
+]
+
+{ #category : 'accessing' }
+SbomProject >> systems [
+
+	^ systems
 ]

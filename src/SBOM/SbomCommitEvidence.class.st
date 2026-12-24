@@ -105,7 +105,5 @@ SbomCommitEvidence >> setImage: anImage network: aNetwork [
 SbomCommitEvidence >> silence [
 	"Why the server told nothing"
 
-	^ network isAllowed
-		  ifTrue: [ 'The server did not show the repository to somebody it does not know' ]
-		  ifFalse: [ 'Nobody allowed the network, so the server was not asked' ]
+	^ network silence
 ]

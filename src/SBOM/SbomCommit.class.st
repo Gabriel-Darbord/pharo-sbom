@@ -20,6 +20,12 @@ SbomCommit class >> id: aString time: aDateAndTime tree: aGitTree [
 	^ self new setId: aString time: aDateAndTime tree: aGitTree
 ]
 
+{ #category : 'testing' }
+SbomCommit class >> isCommitId: aString [
+
+	^ aString size = 40 and: [ aString allSatisfy: [ :each | '0123456789abcdef' includes: each ] ]
+]
+
 { #category : 'accessing' }
 SbomCommit >> id [
 

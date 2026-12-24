@@ -93,6 +93,17 @@ SbomHistory >> copy: anEntry into: aFolder [
 ]
 
 { #category : 'private' }
+SbomHistory >> copyBaselinesIn: aPath of: aCommit into: aRoot [
+
+	| tree target |
+	tree := aPath ifEmpty: [ aCommit tree ] ifNotEmpty: [ (self entryAt: aPath of: aCommit) ifNil: [ ^ self ] ].
+	target := aPath ifEmpty: [ aRoot ] ifNotEmpty: [ aRoot resolveString: aPath ].
+	tree entries
+		select: [ :each | (each filename beginsWith: 'BaselineOf') and: [ self isFolder: each ] ]
+		thenDo: [ :each | self copy: each into: target ensureCreateDirectory ]
+]
+
+{ #category : 'private' }
 SbomHistory >> entryAt: aPath of: aCommit [
 
 	^ aCommit tree entryByPath: aPath ifAbsent: [ nil ]
@@ -113,6 +124,40 @@ SbomHistory >> fileAt: aPath of: aCommit [
 	"The bytes of a file in a commit, or nil"
 
 	^ (self entryAt: aPath of: aCommit) ifNotNil: [ :entry | entry isBlob ifTrue: [ self bytesOf: entry object ] ]
+]
+
+{ #category : 'accessing' }
+SbomHistory >> filesAt: aCommit directory: aPath [
+	"The baselines and the licence of a commit, in a folder in memory. Nothing else is copied, because a repository can be large."
+
+	| root |
+	root := (FileSystem memory root / 'commit') ensureCreateDirectory.
+	aCommit tree entries do: [ :each |
+			(each isBlob and: [ each filename = '.project' or: [ SbomProjectFiles isLicenceName: each filename ] ]) ifTrue: [
+				self copy: each into: root ] ].
+	(self foldersWithBaselinesIn: aPath of: aCommit) do: [ :path | self copyBaselinesIn: path of: aCommit into: root ].
+	^ SbomProjectFiles in: root directory: aPath
+]
+
+{ #category : 'private' }
+SbomHistory >> foldersWithBaselinesIn: aPath of: aCommit [
+	"Without a path, the code can be in the root or in any folder of it"
+
+	| folders |
+	aPath ifNotEmpty: [ ^ { aPath } ].
+	folders := OrderedCollection with: ''.
+	aCommit tree entries do: [ :each | (self isFolder: each) ifTrue: [ folders add: each filename ] ].
+	^ folders
+]
+
+{ #category : 'testing' }
+SbomHistory >> isFolder: anEntry [
+	"A submodule is neither a file nor a folder: its content is in another repository"
+
+	anEntry isBlob ifTrue: [ ^ false ].
+	^ [ anEntry object isKindOf: LGitTree ]
+		  on: Error
+		  do: [ false ]
 ]
 
 { #category : 'accessing' }

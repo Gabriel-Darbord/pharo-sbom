@@ -53,6 +53,35 @@ SbomNetwork >> canAsk: anOrigin [
 	^ isAllowed and: [ anOrigin isNotNil and: [ anOrigin isGit ] ]
 ]
 
+{ #category : 'accessing' }
+SbomNetwork >> commitOf: anOrigin [
+	"The commit that the tag, the branch or the commit of anOrigin names now. Without any, it is the one of the main branch."
+
+	| reference references name |
+	anOrigin isGit ifFalse: [ ^ SbomFact unknownBecause: 'The project is not in a git repository on a server' ].
+	reference := anOrigin reference.
+	(reference isNotNil and: [ SbomCommit isCommitId: reference ]) ifTrue: [
+		^ SbomFact read: reference from: 'The address names the commit' ].
+	references := (self referencesOf: anOrigin) ifNil: [ ^ SbomFact unknownBecause: self silence ].
+	name := reference ifNil: [ references headBranch ].
+	name ifNil: [ ^ SbomFact unknownBecause: 'The server does not say which branch is the main one' ].
+	^ (references commitNamed: name)
+		  ifNil: [ self commitWithDigits: name in: anOrigin ]
+		  ifNotNil: [ :commit | SbomFact compute: commit from: 'The server says that ' , name , ' names this commit now' ]
+]
+
+{ #category : 'private' }
+SbomNetwork >> commitWithDigits: aString in: anOrigin [
+	"An address can name a commit by its first digits"
+
+	| found |
+	(aString size >= 7 and: [ aString allSatisfy: [ :each | '0123456789abcdef' includes: each ] ]) ifTrue: [
+		found := (self historyOf: anOrigin) ifNotNil: [ :history | history commitNamed: aString ] ].
+	^ found
+		  ifNil: [ SbomFact unknownBecause: 'The server has no single tag or branch of the name that was asked for' ]
+		  ifNotNil: [ :commit | SbomFact read: commit id from: 'The address names the commit by its first digits' ]
+]
+
 { #category : 'private' }
 SbomNetwork >> downloadHistoryOf: anOrigin [
 
@@ -134,4 +163,13 @@ SbomNetwork >> release [
 SbomNetwork >> setAllowed: aBoolean [
 
 	isAllowed := aBoolean
+]
+
+{ #category : 'accessing' }
+SbomNetwork >> silence [
+	"Why a server told nothing"
+
+	^ isAllowed
+		  ifTrue: [ 'The server did not show the repository to somebody it does not know' ]
+		  ifFalse: [ 'Nobody allowed the network, so the server was not asked' ]
 ]

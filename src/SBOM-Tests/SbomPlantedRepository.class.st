@@ -22,6 +22,62 @@ Class {
 }
 
 { #category : 'accessing' }
+SbomPlantedRepository >> baseline: aName body: aString [
+	"The files of a baseline in the folder src, to commit"
+
+	| name |
+	name := 'BaselineOf' , aName.
+	^ {
+		  (self packageFile: name).
+		  (self
+			   classFile: name
+			   superclass: 'BaselineOf'
+			   package: name
+			   method: 'baseline: spec [ <baseline> ' , aString , ' ]') }
+]
+
+{ #category : 'private' }
+SbomPlantedRepository >> classFile: aClassName superclass: aSuperclassName package: aName method: aString [
+
+	^ 'src/' , aName , '/' , aClassName , '.class.st' -> (String streamContents: [ :stream |
+			   stream
+				   << 'Class { #name : ''';
+				   << aClassName;
+				   << ''', #superclass : ''';
+				   << aSuperclassName;
+				   << ''', #category : ''';
+				   << aName;
+				   << ''', #package : ''';
+				   << aName;
+				   << ''' }';
+				   lf;
+				   lf;
+				   << '{ #category : ''accessing'' }';
+				   lf;
+				   << aClassName;
+				   << ' >> ';
+				   << aString;
+				   lf ])
+]
+
+{ #category : 'accessing' }
+SbomPlantedRepository >> cloneOf: anAddress [
+	"Pretend that this repository was cloned from there"
+
+	| file contents |
+	file := folder / '.git' / 'config'.
+	contents := file contents.
+	file ensureDelete.
+	file writeStreamDo: [ :stream |
+			stream
+				<< contents;
+				<< '[remote "origin"]
+	url = ';
+				<< anAddress;
+				lf ]
+]
+
+{ #category : 'accessing' }
 SbomPlantedRepository >> commit: pairs [
 	"Commit these files, each a path and its contents, and answer the name of the commit"
 
@@ -32,12 +88,7 @@ SbomPlantedRepository >> commit: pairs [
 SbomPlantedRepository >> commit: pairs at: aDateAndTime [
 
 	| index signature commit |
-	pairs do: [ :each |
-			| file |
-			file := folder resolveString: each key.
-			file parent ensureCreateDirectory.
-			file ensureDelete.
-			file writeStreamDo: [ :stream | stream nextPutAll: each value ] ].
+	self write: pairs.
 	index := repository index.
 	index
 		addAll;
@@ -68,6 +119,12 @@ SbomPlantedRepository >> folder [
 	^ folder
 ]
 
+{ #category : 'accessing' }
+SbomPlantedRepository >> history [
+
+	^ SbomHistory at: folder
+]
+
 { #category : 'initialization' }
 SbomPlantedRepository >> initialize [
 
@@ -78,7 +135,38 @@ SbomPlantedRepository >> initialize [
 ]
 
 { #category : 'accessing' }
+SbomPlantedRepository >> package: aName method: aString [
+	"The files of a package in the folder src, with one class that has one method"
+
+	^ {
+		  (self packageFile: aName).
+		  (self
+			   classFile: (aName copyWithout: $-)
+			   superclass: 'Object'
+			   package: aName
+			   method: 'answer [ ' , aString , ' ]') }
+]
+
+{ #category : 'private' }
+SbomPlantedRepository >> packageFile: aName [
+
+	^ 'src/' , aName , '/package.st' -> ('Package { #name : ''' , aName , ''' }')
+]
+
+{ #category : 'accessing' }
 SbomPlantedRepository >> tag: aString [
 
 	repository createTag: aString targetId: last force: true
+]
+
+{ #category : 'accessing' }
+SbomPlantedRepository >> write: pairs [
+	"Write these files, each a path and its contents, without a commit"
+
+	pairs do: [ :each |
+			| file |
+			file := folder resolveString: each key.
+			file parent ensureCreateDirectory.
+			file ensureDelete.
+			file writeStreamDo: [ :stream | stream nextPutAll: each value ] ]
 ]

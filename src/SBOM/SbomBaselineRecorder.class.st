@@ -107,6 +107,7 @@ SbomBaselineRecorder >> noteConfiguration: aName with: aBlock [
 SbomBaselineRecorder >> noteFor: attributes do: aBlock [
 	"The block is read later, with the variables of the method that holds it"
 
+	baseline addSystems: (self namesIn: attributes).
 	conditionals add: attributes -> (reader laterValueOf: aBlock)
 ]
 

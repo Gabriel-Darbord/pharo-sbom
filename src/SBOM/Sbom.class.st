@@ -4,7 +4,11 @@ I make the bill of materials of this image, or of a project in a folder.
 ```smalltalk
 Sbom new ofImage.
 Sbom new allowNetwork; ofImage.
-Sbom new allowNetwork; ofFolder: '/path/to/clone' asFileReference
+Sbom new
+	allowNetwork;
+	baselines: #( 'Tool' );
+	groups: #( 'Core' );
+	ofFolder: '/path/to/clone' asFileReference
 ```
 
 Without the network I say only what the image and its files hold. With it, I also find commits, licences and tags, and I learn which repositories everybody can read.
@@ -18,7 +22,10 @@ Class {
 		'image',
 		'network',
 		'showsPrivate',
-		'name'
+		'name',
+		'pharoVersion',
+		'baselines',
+		'groups'
 	],
 	#category : 'SBOM-Model',
 	#package : 'SBOM',
@@ -31,14 +38,27 @@ Sbom >> allowNetwork [
 	network := SbomNetwork allowed
 ]
 
+{ #category : 'configuring' }
+Sbom >> baselines: aCollection [
+	"The baselines of a folder to start from, by their names after `BaselineOf`. Without them, all."
+
+	baselines := aCollection
+]
+
 { #category : 'private' }
-Sbom >> billOf: components named: aString kind: aSymbol [
+Sbom >> billOf: components [
 
 	^ SbomBill new
-		  name: (name ifNil: [ aString ]);
-		  kind: aSymbol;
+		  name: name;
 		  components: components;
 		  yourself
+]
+
+{ #category : 'configuring' }
+Sbom >> groups: aCollection [
+	"The groups of a folder to load. Without them, the default one."
+
+	groups := aCollection
 ]
 
 { #category : 'configuring' }
@@ -53,6 +73,7 @@ Sbom >> initialize [
 	super initialize.
 	network := SbomNetwork forbidden.
 	image := SbomImage new.
+	pharoVersion := SystemVersion current major.
 	showsPrivate := false
 ]
 
@@ -77,9 +98,34 @@ Sbom >> name: aString [
 ]
 
 { #category : 'accessing' }
+Sbom >> ofFolder: aFileReference [
+	"The bill of the project in the folder. Its dependencies are the ones that a load would take now."
+
+	| projects |
+	^ [
+		  projects := (SbomFolderScanner new
+			               folder: aFileReference asFileReference;
+			               network: network;
+			               pharoVersion: pharoVersion;
+			               baselines: baselines;
+			               groups: groups;
+			               yourself) components.
+		  (self billOf: projects allButFirst)
+			  subject: projects first;
+			  yourself ] ensure: [ network release ]
+]
+
+{ #category : 'accessing' }
 Sbom >> ofImage [
 
-	^ [ self billOf: self scanImage named: 'Pharo image' kind: #image ] ensure: [ network release ]
+	^ [ self billOf: self scanImage ] ensure: [ network release ]
+]
+
+{ #category : 'configuring' }
+Sbom >> pharoVersion: aNumber [
+	"The version of Pharo, such as 14, for which the baselines of a folder are read. Without it, the one of this image."
+
+	pharoVersion := aNumber
 ]
 
 { #category : 'private' }

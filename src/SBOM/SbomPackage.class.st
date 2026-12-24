@@ -82,12 +82,6 @@ SbomPackage class >> remotesOf: anIcebergRepository [
 ]
 
 { #category : 'accessing' }
-SbomPackage >> code [
-
-	^ SbomCode ofLoadedPackage: name
-]
-
-{ #category : 'accessing' }
 SbomPackage >> commit [
 
 	^ commit

@@ -28,9 +28,15 @@ SbomPackageFiles class >> in: aFileReference [
 SbomPackageFiles >> codeOf: aPackageName [
 	"The code of the package, or nil when the folder does not hold it"
 
+	^ (self definitionsOf: aPackageName) ifNotNil: [ :definitions | SbomCode ofDefinitions: definitions ]
+]
+
+{ #category : 'accessing' }
+SbomPackageFiles >> definitionsOf: aPackageName [
+
 	^ (self readerFor: aPackageName) ifNotNil: [ :reader |
 			  reader loadDefinitions.
-			  SbomCode ofDefinitions: reader definitions ]
+			  reader definitions ]
 ]
 
 { #category : 'private' }
@@ -40,10 +46,40 @@ SbomPackageFiles >> fileTreeReaderClass [
 	^ self class environment at: #MCFileTreeReader ifAbsent: [ self class environment at: #MCFileTreeStCypressReader ]
 ]
 
+{ #category : 'private' }
+SbomPackageFiles >> inheritedMethodsOf: aClassDefinition in: definitions [
+
+	| parent |
+	parent := aClassDefinition superclassName asString.
+	(parent = 'BaselineOf' or: [ (parent beginsWith: 'BaselineOf') not ]) ifTrue: [ ^ Dictionary new ].
+	^ (self methodsOfClass: parent in: definitions) ifNil: [
+		  (self methodsOfClass: parent in: (self definitionsOf: parent)) ifNil: [ Dictionary new ] ]
+]
+
 { #category : 'testing' }
 SbomPackageFiles >> isPackage: aFolder [
 
 	^ (aFolder basename endsWith: '.package') or: [ (aFolder / 'package.st') exists ]
+]
+
+{ #category : 'accessing' }
+SbomPackageFiles >> methodsOfBaseline: aBaselineName [
+	"The source of the methods of the baseline by selector, or nil. A baseline can inherit from another one in the same folder."
+
+	^ self methodsOfClass: 'BaselineOf' , aBaselineName in: (self definitionsOf: 'BaselineOf' , aBaselineName)
+]
+
+{ #category : 'private' }
+SbomPackageFiles >> methodsOfClass: aClassName in: definitionsOrNil [
+
+	| definition methods |
+	definitionsOrNil ifNil: [ ^ nil ].
+	definition := definitionsOrNil detect: [ :each | each isClassDefinition and: [ each className = aClassName ] ] ifNone: [ ^ nil ].
+	methods := self inheritedMethodsOf: definition in: definitionsOrNil.
+	definitionsOrNil
+		select: [ :each | each isMethodDefinition and: [ each className = aClassName and: [ each classIsMeta not ] ] ]
+		thenDo: [ :each | methods at: each selector put: each source ].
+	^ methods
 ]
 
 { #category : 'accessing' }

@@ -8,6 +8,8 @@ bill gaps.
 bill json
 ```
 
+`subject` is the project that the bill is about. It is not one of my components. A bill of an image has no subject, only a name: everything in the image is a component.
+
 `gaps` lists what nobody could find out. A bill without gaps is complete.
 "
 Class {
@@ -15,11 +17,10 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'name',
-		'kind',
-		'version',
 		'components',
 		'createdAt',
-		'serialNumber'
+		'serialNumber',
+		'subject'
 	],
 	#category : 'SBOM-Model',
 	#package : 'SBOM',
@@ -51,10 +52,17 @@ SbomBill >> createdAt: aDateAndTime [
 ]
 
 { #category : 'accessing' }
+SbomBill >> everything [
+	"The subject, when it is a project, and the components"
+
+	^ subject ifNil: [ components ] ifNotNil: [ { subject } , components ]
+]
+
+{ #category : 'accessing' }
 SbomBill >> gaps [
 	"The components that miss something, each with its gaps"
 
-	^ components select: [ :each | each gaps isNotEmpty ] thenCollect: [ :each | each -> each gaps ]
+	^ self everything select: [ :each | each gaps isNotEmpty ] thenCollect: [ :each | each -> each gaps ]
 ]
 
 { #category : 'initialization' }
@@ -69,20 +77,7 @@ SbomBill >> initialize [
 { #category : 'testing' }
 SbomBill >> isComplete [
 
-	^ components allSatisfy: [ :each | each gaps isEmpty ]
-]
-
-{ #category : 'accessing' }
-SbomBill >> kind [
-	"#image or #project"
-
-	^ kind
-]
-
-{ #category : 'accessing' }
-SbomBill >> kind: aSymbol [
-
-	kind := aSymbol
+	^ self everything allSatisfy: [ :each | each gaps isEmpty ]
 ]
 
 { #category : 'accessing' }
@@ -95,7 +90,7 @@ SbomBill >> libraries [
 SbomBill >> name [
 	"What the bill is about"
 
-	^ name
+	^ name ifNil: [ subject ifNil: [ 'Pharo image' ] ifNotNil: [ subject displayName ] ]
 ]
 
 { #category : 'accessing' }
@@ -119,7 +114,7 @@ SbomBill >> printOn: aStream [
 { #category : 'accessing' }
 SbomBill >> projects [
 
-	^ components select: [ :each | each isProject ]
+	^ self everything select: [ :each | each isProject ]
 ]
 
 { #category : 'accessing' }
@@ -128,8 +123,8 @@ SbomBill >> roots [
 
 	| needed |
 	needed := IdentitySet new.
-	components do: [ :each | needed addAll: each needs ].
-	^ components reject: [ :each | needed includes: each ]
+	self everything do: [ :each | needed addAll: each needs ].
+	^ self everything reject: [ :each | needed includes: each ]
 ]
 
 { #category : 'accessing' }
@@ -143,4 +138,17 @@ SbomBill >> serialNumber [
 SbomBill >> serialNumber: aString [
 
 	serialNumber := aString
+]
+
+{ #category : 'accessing' }
+SbomBill >> subject [
+	"The project I am about, or nil when I am about an image"
+
+	^ subject
+]
+
+{ #category : 'accessing' }
+SbomBill >> subject: aProject [
+
+	subject := aProject
 ]

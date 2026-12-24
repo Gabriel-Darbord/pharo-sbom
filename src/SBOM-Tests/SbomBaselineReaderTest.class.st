@@ -136,6 +136,19 @@ SbomBaselineReaderTest >> testVersionOfPharoAsked [
 ]
 
 { #category : 'tests' }
+SbomBaselineReaderTest >> testVersionsCountedByTheBaseline [
+
+	| baseline |
+	baseline := self
+		            read: 'spec for: (self versionsSince: 12) do: [ spec package: ''New'' ]'
+		            with: { #versionsSince:. 'versionsSince: aNumber
+
+	^ (aNumber to: SystemVersion current major) collect: [ :each | (''pharo'' , each asString , ''.x'') asSymbol ]' }.
+	self assert: (self namesOf: baseline packages) equals: #( 'New' ).
+	self assert: baseline systems asArray equals: #( 'pharo12.x' 'pharo13.x' 'pharo14.x' )
+]
+
+{ #category : 'tests' }
 SbomBaselineReaderTest >> testVersionsOfPharo [
 	"The attribute of another version is left out, and the most precise attribute has the last word whatever the order in the method"
 

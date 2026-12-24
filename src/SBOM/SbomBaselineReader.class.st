@@ -154,6 +154,13 @@ SbomBaselineReader >> isLiteralCollection: anObject [
 ]
 
 { #category : 'testing' }
+SbomBaselineReader >> isShortRangeFrom: first to: last [
+	"Baselines count versions of Pharo this way. A long range would only take my time."
+
+	^ first isInteger and: [ last isInteger and: [ last - first < 100 ] ]
+]
+
+{ #category : 'testing' }
 SbomBaselineReader >> isUndecided: anObject [
 
 	^ anObject == undecided
@@ -259,6 +266,8 @@ SbomBaselineReader >> simpleValueOf: aSelector on: receiver arguments: arguments
 
 	(receiver isString and: [ #( ifEmpty: ifNotEmpty: ifEmpty:ifNotEmpty: ifNotEmpty:ifEmpty: ) includes: aSelector ]) ifTrue: [
 		^ self chooseEmpty: aSelector on: receiver from: arguments ].
+	(aSelector = #to: and: [ self isShortRangeFrom: receiver to: arguments first ]) ifTrue: [
+		^ (receiver to: arguments first) asArray ].
 	(self canCompute: aSelector on: receiver arguments: arguments) ifFalse: [ ^ self doubt: aSelector arguments: arguments ].
 	^ [ receiver perform: aSelector withArguments: arguments ]
 		  on: Error

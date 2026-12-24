@@ -4,8 +4,11 @@ I am what a baseline declares for one version of Pharo: its packages, its groups
 ```smalltalk
 baseline := SbomBaselineReader readClass: BaselineOfSpec2.
 baseline projects collect: [ :each | each address ].
-baseline entriesReachedFrom: #( 'default' )
+baseline entriesReachedFrom: #( 'default' ).
+baseline systems.
 ```
+
+`systems` are the names the baseline gives to `for:do:`, such as `common` or `pharo13.x`: the versions of Pharo it says something about.
 
 My doubts are sentences on what the reader could not follow. When there are none, my entries are complete.
 "
@@ -15,7 +18,8 @@ Class {
 	#instVars : [
 		'name',
 		'entries',
-		'doubts'
+		'doubts',
+		'systems'
 	],
 	#category : 'SBOM-Checkout',
 	#package : 'SBOM',
@@ -32,6 +36,12 @@ SbomBaseline >> addDoubt: aString [
 SbomBaseline >> addEntry: anEntry [
 
 	entries at: anEntry name put: anEntry
+]
+
+{ #category : 'adding' }
+SbomBaseline >> addSystems: aCollection [
+
+	aCollection do: [ :each | (systems includes: each) ifFalse: [ systems add: each ] ]
 ]
 
 { #category : 'accessing' }
@@ -87,7 +97,8 @@ SbomBaseline >> initialize [
 
 	super initialize.
 	entries := OrderedDictionary new.
-	doubts := OrderedCollection new
+	doubts := OrderedCollection new.
+	systems := OrderedCollection new
 ]
 
 { #category : 'accessing' }
@@ -128,4 +139,10 @@ SbomBaseline >> projects [
 SbomBaseline >> removeEntryNamed: aString [
 
 	entries removeKey: aString ifAbsent: [ ]
+]
+
+{ #category : 'accessing' }
+SbomBaseline >> systems [
+
+	^ systems
 ]

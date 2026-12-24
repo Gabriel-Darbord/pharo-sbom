@@ -74,7 +74,7 @@ SbomDependencyGraph >> follow: aCollection of: aBaselineName [
 	| project baseline |
 	project := owners at: aBaselineName.
 	baseline := (baselines value: aBaselineName) ifNil: [ ^ self ].
-	baseline doubts do: [ :each | project addNote: (self noteFor: each in: aBaselineName) ].
+	baseline doubts do: [ :each | project addDoubt: each of: aBaselineName ].
 	(baseline entriesReachedFrom: aCollection)
 		select: [ :each | each isProject ]
 		thenDo: [ :entry | self connect: project to: entry ]
@@ -87,17 +87,6 @@ SbomDependencyGraph >> followRequests [
 			| request |
 			request := pending removeFirst.
 			self follow: request value of: request key ]
-]
-
-{ #category : 'private' }
-SbomDependencyGraph >> noteFor: aDoubt in: aBaselineName [
-
-	^ String streamContents: [ :stream |
-			  stream
-				  nextPutAll: 'BaselineOf';
-				  nextPutAll: aBaselineName;
-				  nextPutAll: ' is not fully understood: ';
-				  nextPutAll: aDoubt ]
 ]
 
 { #category : 'initialization' }
