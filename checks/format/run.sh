@@ -12,9 +12,10 @@
 #   GRYPE=/path/grype                        optional: a scanner, which must
 #                                            list every component of the files
 #   ARGUMENTS="--network"                    optional: more for the command
+#   JOBS=2                                   how many images run at a time
 set -euo pipefail
 
-[ $# -eq 1 ] || { sed -n '2,15p' "$0"; exit 2; }
+[ $# -eq 1 ] || { sed -n '2,16p' "$0"; exit 2; }
 folder="$(mkdir -p "$1" && cd "$1" && pwd)"
 cyclonedx="${CYCLONEDX:-cyclonedx}"
 failed=0
@@ -31,14 +32,13 @@ components() {
 		| ([.group, .name] | map(select(. != null and . != "")) | join("/")) + " " + (.version // "")' "$1" | sort
 }
 
-for version in 1.4 1.5 1.6 1.7; do
-	file="$folder/bom-$version.json"
-	status=0
+check() { # version
+	local version="$1" file="$folder/bom-$1.json" format lost status=0
 	# shellcheck disable=SC2086 # the command and its arguments are words
 	"$VM" --headless "$IMAGE" ${COMMAND:-sbom} --format "$version" --output "$file" ${ARGUMENTS:-} \
 		2> "$folder/bom-$version.log" || status=$?
 	# 2 says that something is unknown, which is no fault of the file.
-	case "$status" in 0 | 2) ;; *) cat "$folder/bom-$version.log"; fail "$version: the command answers $status"; continue ;; esac
+	case "$status" in 0 | 2) ;; *) cat "$folder/bom-$version.log"; fail "$version: the command answers $status"; return "$failed" ;; esac
 
 	format="v${version/./_}"
 	"$cyclonedx" validate --input-file "$file" --input-format json --input-version "$format" --fail-on-errors ||
@@ -53,5 +53,16 @@ for version in 1.4 1.5 1.6 1.7; do
 		[ -z "$lost" ] || fail "$version: grype does not list $lost"
 	fi
 	echo "$version: $(jq '.components | length' "$file") components"
+	return "$failed"
+}
+
+# Each version is checked apart, so they can share the time.
+pids=()
+for version in 1.4 1.5 1.6 1.7; do
+	while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-2}" ]; do sleep 0.2; done
+	check "$version" > "$folder/check-$version.log" 2>&1 &
+	pids+=("$!")
 done
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+cat "$folder"/check-1.?.log
 exit "$failed"

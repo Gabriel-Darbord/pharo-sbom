@@ -48,6 +48,7 @@ jobs:
         run: VM="$SMALLTALK_CI_VM" IMAGE="$SMALLTALK_CI_IMAGE" CYCLONEDX="$RUNNER_TEMP/cyclonedx" checks/format/run.sh "$RUNNER_TEMP/format"
         env:
           COMMAND: ${{ matrix.command }}
+          JOBS: 4
         timeout-minutes: 10
       - name: Check the changes
         run: VM="$SMALLTALK_CI_VM" IMAGE="$SMALLTALK_CI_IMAGE" checks/changes/run.sh

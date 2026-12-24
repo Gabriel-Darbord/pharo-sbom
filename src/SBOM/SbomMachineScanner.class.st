@@ -80,7 +80,7 @@ SbomMachineScanner >> libraries [
 	byHash := OrderedDictionary new.
 	self files do: [ :file |
 			| hash |
-			hash := (SHA256 hashMessage: (file binaryReadStreamDo: [ :stream | stream upToEnd ])) hex.
+			hash := SbomSha256 hexOf: (file binaryReadStreamDo: [ :stream | stream upToEnd ]).
 			(byHash at: hash ifAbsentPut: [ OrderedCollection new ]) add: file ].
 	libraries := OrderedDictionary new.
 	byHash keysAndValuesDo: [ :hash :files |

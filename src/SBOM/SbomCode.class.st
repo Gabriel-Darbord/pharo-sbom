@@ -134,11 +134,11 @@ SbomCode >> setTexts: anArray owners: aClassNameArray superclasses: aDictionary 
 SbomCode >> sha256 [
 	"The SHA-256 of my texts, as 64 hexadecimal digits"
 
-	^ (SHA256 hashMessage: (ByteArray streamContents: [ :stream |
-				    texts do: [ :each |
-						    stream
-							    nextPutAll: each utf8Encoded;
-							    nextPut: 0 ] ])) hex
+	^ SbomSha256 hexOf: (ByteArray streamContents: [ :stream |
+				   texts do: [ :each |
+						   stream
+							   nextPutAll: each utf8Encoded;
+							   nextPut: 0 ] ])
 ]
 
 { #category : 'accessing' }
