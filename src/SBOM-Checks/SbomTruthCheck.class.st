@@ -166,7 +166,7 @@ SbomTruthCheck >> repositorySpecsOf: aProjectSpec [
 
 	| selector |
 	selector := #( repositorySpecs map ) detect: [ :each | aProjectSpec repositories respondsTo: each ].
-	^ (aProjectSpec repositories perform: selector) values
+	^ (aProjectSpec repositories perform: selector) asArray
 ]
 
 { #category : 'loading' }

@@ -1,0 +1,17 @@
+SmalltalkCISpec {
+  #loading : [
+    SCIMetacelloLoadSpec {
+      #baseline : 'SBOM',
+      #directory : 'src',
+      #load : [ 'Tests', 'Checks' ],
+      #onConflict : #useIncoming,
+      #onUpgrade : #useIncoming
+    }
+  ],
+  #testing : {
+    #packages : [
+      'SBOM-Tests',
+      'SBOM-Checks'
+    ]
+  }
+}

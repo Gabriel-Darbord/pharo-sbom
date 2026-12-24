@@ -1,0 +1,61 @@
+name: Optional CI
+
+# The jobs that no merge waits for, because others can break them: Pharo 15,
+# the development version, and the truth check, which loads public projects as
+# they are today.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.pharo == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    name: Pharo64-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hpi-swa/setup-smalltalkCI@c0a3a3b942ac515b6c3846ca2f65802d353757ef # 1.6.3
+        with:
+          smalltalk-image: Pharo64-15
+      - run: smalltalkci -s Pharo64-15
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        timeout-minutes: 15
+
+  truth:
+    needs: changes
+    if: needs.changes.outputs.pharo == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    name: Truth
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hpi-swa/setup-smalltalkCI@c0a3a3b942ac515b6c3846ca2f65802d353757ef # 1.6.3
+        with:
+          smalltalk-image: Pharo64-14
+      - name: Get an image
+        run: smalltalkci -s Pharo64-14
+        shell: bash
+        timeout-minutes: 15
+      # One case for each way to name a commit: a tag, a tag that moves, a
+      # branch and a disk.
+      - name: Check the commits against git
+        run: >-
+          IMAGE_140="$SMALLTALK_CI_IMAGE" VM_140="$SMALLTALK_CI_VM"
+          checks/truth/run.sh "$RUNNER_TEMP/truth"
+          neocsv-tag-14 xmlparser-moving-14 neojson-branch-14 xmlparser-disk-14
+        timeout-minutes: 30

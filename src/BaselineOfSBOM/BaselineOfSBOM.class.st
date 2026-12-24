@@ -11,7 +11,9 @@ Metacello new
 My groups are:
 - `Core`: the library alone, without a window or a command;
 - `default`: the library, its command and its table in the inspector;
-- `Tests`: the tests, with what they test.
+- `Tests`: the tests, with what they test;
+- `Checks`: what the scripts of the folder `checks` run in an image, with what they check.
+
 "
 Class {
 	#name : 'BaselineOfSBOM',
