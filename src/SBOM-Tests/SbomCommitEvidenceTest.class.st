@@ -135,10 +135,15 @@ SbomCommitEvidenceTest >> testChangedPackageSaysNothing [
 
 { #category : 'tests' }
 SbomCommitEvidenceTest >> testCloneOnDisk [
+	"The log of the clone decides. Without it, the only commit with the code does, when the clone leads to it."
 
 	| project fact |
-	image code: (history codeOf: 'Tool' in: 'src' at: (history commitNamed: first)) of: 'Tool'.
 	project := self projectFrom: (SbomOrigin disk: (planted folder / 'src') fullName).
+	image code: (history codeOf: 'Tool' in: 'src' at: (history commitNamed: third)) of: 'Tool'.
+	self assert: (self find: project) value equals: third.
+	image code: (history codeOf: 'Tool' in: 'src' at: (history commitNamed: first)) of: 'Tool'.
+	self assert: (self find: project) isUnknown.
+	(planted folder / '.git' / 'logs') ensureDeleteAll.
 	fact := self find: project.
 	self assert: fact value equals: first.
 	self deny: (fact explanation includesSubstring: planted folder basename)
@@ -166,24 +171,37 @@ SbomCommitEvidenceTest >> testCodeOfOneCommit [
 
 { #category : 'tests' }
 SbomCommitEvidenceTest >> testCodeOfSeveralCommits [
-	"The full version decides, and the tag that moves does not"
+	"No tag decides: a full version can be made again too. The reason names the commits, and says where the tag is now."
 
-	| fact |
-	self assert: (self ask: SbomCodeEvidence for: (self projectAt: 'v1.1.0' withCodeOf: second)) value equals: second.
-	fact := self ask: SbomCodeEvidence for: (self projectAt: 'v1.x.x' withCodeOf: second).
-	self assert: fact isUnknown.
-	self assert: (fact explanation includesSubstring: (second first: 10)).
-	self assert: (fact explanation includesSubstring: (third first: 10))
+	#( 'v1.1.0' 'v1.x.x' )
+		with: {
+				second.
+				third }
+		do: [ :tag :now |
+				| fact |
+				fact := self ask: SbomCodeEvidence for: (self projectAt: tag withCodeOf: second).
+				self assert: fact isUnknown.
+				self assert: (fact explanation includesSubstring: (second first: 10)).
+				self assert: (fact explanation includesSubstring: (third first: 10)).
+				self assert: (fact explanation includesSubstring: tag , ' names ' , (now first: 10) , ' now') ]
 ]
 
 { #category : 'tests' }
 SbomCommitEvidenceTest >> testCommitMadeAfterTheLoad [
-	"A commit that did not exist yet was not loaded"
+	"A commit that did not exist yet was not loaded, even when no other one has the code"
 
 	| project |
-	project := self projectAt: nil withCodeOf: second.
-	project packages first loadedAt: DateAndTime now - 30 days.
-	self assert: (self ask: SbomCodeEvidence for: project) isUnknown
+	project := self projectAt: 'v1.0.0' withCodeOf: first.
+	project packages first loadedAt: DateAndTime now - 3 days + 1 minute.
+	self assert: (self ask: SbomCodeEvidence for: project) value equals: first.
+	{
+		30 minutes.
+		30 days } do: [ :each |
+			| fact |
+			project packages first loadedAt: DateAndTime now - 3 days - each.
+			fact := self ask: SbomCodeEvidence for: project.
+			self assert: fact isUnknown.
+			self assert: (fact explanation includesSubstring: 'after the load') ]
 ]
 
 { #category : 'tests' }
@@ -219,6 +237,16 @@ SbomCommitEvidenceTest >> testFindIn [
 ]
 
 { #category : 'tests' }
+SbomCommitEvidenceTest >> testLoadWithoutATime [
+	"Nothing says then whether the commit is older than the load"
+
+	| project |
+	project := self projectAt: 'v1.0.0' withCodeOf: first.
+	project packages first loadedAt: nil.
+	self assert: (self ask: SbomCodeEvidence for: project) isUnknown
+]
+
+{ #category : 'tests' }
 SbomCommitEvidenceTest >> testNoteOfTheRecorder [
 
 	| project |
@@ -228,6 +256,34 @@ SbomCommitEvidenceTest >> testNoteOfTheRecorder [
 		self assert: (self find: project) value equals: third.
 		project packages first loadedAt: DateAndTime now + 1 hour.
 		self assert: (self find: project) isUnknown ] ensure: [ SbomLoadRecorder notes removeKey: 'Tool' ]
+]
+
+{ #category : 'tests' }
+SbomCommitEvidenceTest >> testReferenceThatIsGone [
+	"The commit of a branch that somebody deleted can be gone too, and another one with the same code is no proof"
+
+	self assert: (self ask: SbomCodeEvidence for: (self projectAt: 'feature' withCodeOf: first)) isUnknown
+]
+
+{ #category : 'tests' }
+SbomCommitEvidenceTest >> testReferenceThatLeadsElsewhere [
+	"The tag was at another commit during the load, and the history that it had then is not the one it has now"
+
+	| fourth project |
+	fourth := planted commit: (self filesAnswering: 4) at: DateAndTime now - 1 day.
+	history release.
+	history := planted history.
+	network
+		at: address
+		references: {
+				('refs/tags/v1.0.0' -> first).
+				('refs/heads/main' -> fourth).
+				('HEAD' -> fourth) }
+		history: history.
+	project := self projectAt: 'v1.0.0' withCodeOf: fourth.
+	self assert: (self ask: SbomCodeEvidence for: project) isUnknown.
+	self assert: (self ask: SbomCodeEvidence for: (self projectAt: 'main' withCodeOf: fourth)) value equals: fourth.
+	self assert: (self ask: SbomCodeEvidence for: (self projectAt: nil withCodeOf: fourth)) value equals: fourth
 ]
 
 { #category : 'tests' }

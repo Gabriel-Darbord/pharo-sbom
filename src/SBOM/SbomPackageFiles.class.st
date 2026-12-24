@@ -47,13 +47,13 @@ SbomPackageFiles >> fileTreeReaderClass [
 ]
 
 { #category : 'private' }
-SbomPackageFiles >> inheritedMethodsOf: aClassDefinition in: definitions [
+SbomPackageFiles >> inheritedMethodsOf: aClassDefinition in: definitions below: aCollection [
 
 	| parent |
 	parent := aClassDefinition superclassName asString.
 	(parent = 'BaselineOf' or: [ (parent beginsWith: 'BaselineOf') not ]) ifTrue: [ ^ Dictionary new ].
-	^ (self methodsOfClass: parent in: definitions) ifNil: [
-		  (self methodsOfClass: parent in: (self definitionsOf: parent)) ifNil: [ Dictionary new ] ]
+	^ (self methodsOfClass: parent in: definitions below: aCollection) ifNil: [
+		  (self methodsOfClass: parent in: (self definitionsOf: parent) below: aCollection) ifNil: [ Dictionary new ] ]
 ]
 
 { #category : 'testing' }
@@ -66,16 +66,17 @@ SbomPackageFiles >> isPackage: aFolder [
 SbomPackageFiles >> methodsOfBaseline: aBaselineName [
 	"The source of the methods of the baseline by selector, or nil. A baseline can inherit from another one in the same folder."
 
-	^ self methodsOfClass: 'BaselineOf' , aBaselineName in: (self definitionsOf: 'BaselineOf' , aBaselineName)
+	^ self methodsOfClass: 'BaselineOf' , aBaselineName in: (self definitionsOf: 'BaselineOf' , aBaselineName) below: #(  )
 ]
 
 { #category : 'private' }
-SbomPackageFiles >> methodsOfClass: aClassName in: definitionsOrNil [
+SbomPackageFiles >> methodsOfClass: aClassName in: definitionsOrNil below: aCollection [
+	"aCollection holds the names of the subclasses I come from, because files can say that two classes inherit from each other"
 
 	| definition methods |
-	definitionsOrNil ifNil: [ ^ nil ].
+	(definitionsOrNil isNil or: [ aCollection includes: aClassName ]) ifTrue: [ ^ nil ].
 	definition := definitionsOrNil detect: [ :each | each isClassDefinition and: [ each className = aClassName ] ] ifNone: [ ^ nil ].
-	methods := self inheritedMethodsOf: definition in: definitionsOrNil.
+	methods := self inheritedMethodsOf: definition in: definitionsOrNil below: aCollection , { aClassName }.
 	definitionsOrNil
 		select: [ :each | each isMethodDefinition and: [ each className = aClassName and: [ each classIsMeta not ] ] ]
 		thenDo: [ :each | methods at: each selector put: each source ].

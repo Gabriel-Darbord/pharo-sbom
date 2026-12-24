@@ -42,11 +42,11 @@ SbomFolderScannerTest >> plant [
 
 { #category : 'running' }
 SbomFolderScannerTest >> plant: aName body: aString tag: aTag [
-	"A repository of owner on the network, whose baseline has aString as its body. Answer its commit."
+	"A repository of owner on the network, whose baseline has aString as its body, with a package Core. Answer its commit."
 
 	| repository commit |
 	repository := self plant.
-	commit := repository commit: (repository baseline: aName body: aString).
+	commit := repository commit: (repository baseline: aName body: aString) , (repository package: aName , '-Core' method: '^ 1').
 	network
 		at: 'https://github.com/owner/' , aName asLowercase
 		references: { ('refs/tags/' , aTag -> commit) }
@@ -103,7 +103,8 @@ SbomFolderScannerTest >> testDependenciesOfDependencies [
 		       body:
 		       'spec for: #''pharo14.x'' do: [ spec baseline: ''Base'' with: [ spec repository: ''github://owner/base:v2/src'' ] ]'
 		       tag: 'v1'.
-	head := tool commit: (tool baseline: 'Tool' body: (self baselineNeeding: 'github://owner/lib:v1/src' named: 'Lib')).
+	head := tool commit: (tool baseline: 'Tool' body: (self baselineNeeding: 'github://owner/lib:v1/src' named: 'Lib'))
+		        , (tool package: 'Tool-Core' method: '^ 1').
 	components := self components.
 	self assert: (components collect: [ :each | each commit value ] as: Array) equals: {
 			head.
@@ -133,7 +134,7 @@ SbomFolderScannerTest >> testFolderOutsideAClone [
 
 	| root |
 	root := (FileSystem memory root / 'work') ensureCreateDirectory.
-	(tool baseline: 'Tool' body: 'spec package: ''Tool-Core''') do: [ :each |
+	(tool baseline: 'Tool' body: 'spec package: ''Tool-Core''') , (tool package: 'Tool-Core' method: '^ 1') do: [ :each |
 			| file |
 			file := root resolveString: each key.
 			file parent ensureCreateDirectory.
@@ -158,6 +159,48 @@ SbomFolderScannerTest >> testGroups [
 					  groups: #( 'Tests' );
 					  components) first packages)
 		equals: #( 'BaselineOfTool' 'Tool-Tests' )
+]
+
+{ #category : 'tests' }
+SbomFolderScannerTest >> testNamesThatAreNotThere [
+	"A group, a required name and a package that do not exist each leave a doubt"
+
+	| project |
+	tool commit: (tool
+			 baseline: 'Tool'
+			 body: 'spec package: ''Tool-Core''; package: ''Tool-Gone''; package: ''Tool-UI'' with: [ spec requires: ''Tool-Kernel'' ];
+		group: ''default'' with: ''Tool-Core''; group: ''Gone'' with: ''Tool-Gone''; group: ''UI'' with: ''Tool-UI''')
+		, (tool package: 'Tool-Core' method: '^ 1') , (tool package: 'Tool-UI' method: '^ 1').
+	self assertEmpty: self components first gaps.
+	#( 'Servr' 'Gone' 'UI' ) with: #( 'Servr' 'Tool-Gone' 'Tool-Kernel' ) do: [ :group :missing |
+			project := (self scanner
+				            groups: { group };
+				            components) first.
+			self assert: project gaps keys asArray equals: #( 'dependencies' ).
+			self assert: (project dependencies explanation includesSubstring: missing) ]
+]
+
+{ #category : 'tests' }
+SbomFolderScannerTest >> testPackageOfAnotherRepository [
+
+	self plant: 'Lib' body: 'spec package: ''Lib-Core''' tag: 'v1'.
+	tool commit: (tool baseline: 'Tool' body: 'spec package: ''Lib-Core'' with: [ spec repository: ''github://owner/lib:v1/src'' ]').
+	self components in: [ :components |
+			components do: [ :each | self assertEmpty: each gaps ].
+			self assert: (self namesOf: components first packages) equals: #( 'BaselineOfTool' ).
+			self assert: (self namesOf: components first needs) equals: #( 'lib' ).
+			self assert: (self namesOf: components second packages) equals: #( 'Lib-Core' ) ]
+]
+
+{ #category : 'tests' }
+SbomFolderScannerTest >> testPackageThatADependencyLacks [
+
+	self plant: 'Lib' body: 'spec package: ''Lib-Core''; package: ''Lib-Gone''' tag: 'v1'.
+	tool commit: (tool baseline: 'Tool' body: (self baselineNeeding: 'github://owner/lib:v1/src' named: 'Lib'))
+		, (tool package: 'Tool-Core' method: '^ 1').
+	self components in: [ :components |
+			self assertEmpty: components first gaps.
+			self assert: (components second dependencies explanation includesSubstring: 'Lib-Gone') ]
 ]
 
 { #category : 'tests' }

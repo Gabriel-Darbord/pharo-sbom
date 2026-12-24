@@ -19,11 +19,17 @@ A project keeps its name when one of these is true:
 - it is the repository of SBOM;
 - its server shows the repository to somebody that it does not know. This needs
   the network. SBOM asks without your name, your password or your keys;
-- Metacello downloaded it from GitHub, which it does without a password.
+- Metacello downloaded it from GitHub, which it does without a password. This
+  counts only without the network. It says that the repository was public on the
+  day of the load, and it can be private now. With the network, the answer of
+  the server decides.
 
 Any other project gets an alias, such as `private-project-1`. The file still
 holds the hash of its code, its licence and the number of its packages, and it
-says that the origin is unknown.
+says that the origin is unknown. When its commit or its dependencies are unknown,
+the reason stays out too, because it can name a commit or a baseline. Use
+`--show-private` to read it. The command follows the same rules for what it
+prints.
 
 A repository behind a plain web address has an alias too, because SBOM does not
 ask such a server.

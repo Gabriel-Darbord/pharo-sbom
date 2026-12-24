@@ -122,9 +122,15 @@ SbomProject >> changedPackages [
 ]
 
 { #category : 'accessing' }
+SbomProject >> commit [
+
+	^ self shown: commit
+]
+
+{ #category : 'accessing' }
 SbomProject >> dependencies [
 
-	^ dependencies
+	^ self shown: dependencies
 ]
 
 { #category : 'accessing' }
@@ -154,8 +160,8 @@ SbomProject >> gaps [
 	gaps := super gaps.
 	self isHidden ifTrue: [ gaps at: 'origin' put: publicity ].
 	provenance isUnknown ifTrue: [ gaps at: 'origin' put: provenance ].
-	commit isUnknown ifTrue: [ gaps at: 'commit' put: commit ].
-	(isDeclared and: [ dependencies isUnknown ]) ifTrue: [ gaps at: 'dependencies' put: dependencies ].
+	commit isUnknown ifTrue: [ gaps at: 'commit' put: self commit ].
+	(isDeclared and: [ dependencies isUnknown ]) ifTrue: [ gaps at: 'dependencies' put: self dependencies ].
 	^ gaps
 ]
 
@@ -289,6 +295,15 @@ SbomProject >> referenceAsked [
 SbomProject >> references [
 
 	^ references
+]
+
+{ #category : 'private' }
+SbomProject >> shown: aFact [
+	"The reason why something is unknown can name a baseline, a package or a commit. So it stays out when I am hidden."
+
+	^ (self isHidden and: [ aFact isUnknown ])
+		  ifTrue: [ SbomFact unknownBecause: 'The reason is left out, because nothing shows that the project is public' ]
+		  ifFalse: [ aFact ]
 ]
 
 { #category : 'accessing' }

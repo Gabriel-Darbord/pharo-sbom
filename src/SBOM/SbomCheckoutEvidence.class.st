@@ -1,6 +1,8 @@
 "
 I look into the clone that a project was loaded from, when it is on this computer. The log that git keeps of the clone says which commit it was at when the load took place. I trust it only when that commit holds the code of the image, because files that nobody committed could have been loaded.
 
+When the log says nothing of that time, I compare the code with the commits of the clone, as `SbomCodeEvidence` does with those of a server.
+
 I never write in the clone, and no bill holds its folder.
 "
 Class {
@@ -37,16 +39,29 @@ SbomCheckoutEvidence >> factFor: aProject [
 { #category : 'private' }
 SbomCheckoutEvidence >> factFor: aProject in: aClone history: aHistory [
 
-	| commit same |
-	commit := (aProject loadedAt ifNotNil: [ :time | aClone commitAt: time ]) ifNotNil: [ :id | aHistory commitNamed: id ].
-	(commit isNotNil and: [ self hasCodeOf: aProject in: [ :name | aHistory codeOf: name in: aClone directory at: commit ] ])
-		ifTrue: [
-		^ SbomFact compute: commit id from: 'The clone was at this commit during the load, and the commit has the code of the image' ].
-	same := self commits: (self commitsOf: aHistory withCodeOf: aProject in: aClone directory) before: aProject loadedAt.
-	same size = 1 ifTrue: [ ^ SbomFact compute: same first id from: 'It is the only commit of the clone with the code of the image' ].
-	^ SbomFact unknownBecause: (same
-			   ifEmpty: [ 'No commit of the clone has the code of the image: files that nobody committed were loaded' ]
-			   ifNotEmpty: [ 'Several commits of the clone have the code of the image: ' , (self list: same) ])
+	| id commit |
+	id := aProject loadedAt ifNotNil: [ :time | aClone commitAt: time ].
+	id ifNil: [ ^ self factWithoutLogFor: aProject in: aClone history: aHistory ].
+	commit := aHistory commitNamed: id.
+	^ (commit isNotNil and: [ self hasCodeOf: aProject in: [ :name | aHistory codeOf: name in: aClone directory at: commit ] ])
+		  ifTrue: [ SbomFact compute: id from: 'The clone was at this commit during the load, and the commit has the code of the image' ]
+		  ifFalse: [
+				  SbomFact unknownBecause:
+					  'The commit of the clone during the load does not have the code of the image: files that nobody committed were loaded' ]
+]
+
+{ #category : 'private' }
+SbomCheckoutEvidence >> factWithoutLogFor: aProject in: aClone history: aHistory [
+	"The clone was made again since the load, or its log does not go back so far"
+
+	| fact |
+	fact := self
+		        oneOf: (self commitsOf: aHistory withCodeOf: aProject in: aClone directory)
+		        loadedAt: aProject loadedAt
+		        from: 'It is the only commit of the clone with the code of the image, and the clone still leads to it'.
+	^ (fact isUnknown or: [ aHistory does: 'HEAD' leadTo: fact value ])
+		  ifTrue: [ fact ]
+		  ifFalse: [ SbomFact unknownBecause: 'The clone is at a commit that does not lead to the only one with the code of the image' ]
 ]
 
 { #category : 'testing' }

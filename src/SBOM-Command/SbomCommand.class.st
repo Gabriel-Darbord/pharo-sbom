@@ -80,11 +80,9 @@ SbomCommand >> folderAt: aPath [
 ]
 
 { #category : 'private' }
-SbomCommand >> lineFor: aComponent gaps: aDictionary [
+SbomCommand >> lineFor: aComponent gaps: aDictionary checkedBy: aLeakCheck [
 	"This can end in a public log, like the file"
 
-	| check |
-	check := SbomLeakCheck new.
 	^ String streamContents: [ :stream |
 			  stream << aComponent displayName.
 			  aDictionary keysAndValuesDo: [ :name :fact |
@@ -93,7 +91,7 @@ SbomCommand >> lineFor: aComponent gaps: aDictionary [
 						  << '  ';
 						  << name;
 						  << ': ';
-						  << (check clean: fact explanation) ] ]
+						  << (aLeakCheck clean: fact explanation) ] ]
 ]
 
 { #category : 'private' }
@@ -140,11 +138,12 @@ SbomCommand >> run [
 SbomCommand >> statusAfterReportOf: aBill [
 	"0 when everything is known, or accepted, and 2 when not"
 
-	| accepted unknown |
+	| accepted unknown check |
 	accepted := (self listOf: #accept) collect: [ :each | each asLowercase ].
 	unknown := self unknownIn: aBill.
+	check := SbomLeakCheck for: aBill.
 	self report: (self summaryOf: aBill unknown: unknown).
-	unknown do: [ :each | self report: (self lineFor: each key gaps: each value) ].
+	unknown do: [ :each | self report: (self lineFor: each key gaps: each value checkedBy: check) ].
 	^ (unknown allSatisfy: [ :each | accepted includes: each key displayName asLowercase ])
 		  ifTrue: [ 0 ]
 		  ifFalse: [ 2 ]

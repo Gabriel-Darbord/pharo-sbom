@@ -117,13 +117,16 @@ SbomLeakCheck >> leakIn: aString [
 
 { #category : 'private' }
 SbomLeakCheck >> namesOf: aComponent [
-	"The name alone is no secret: it can be a common word. The address and the baselines name the project."
+	"The name alone is no secret: it can be a common word. The address and the baselines name the project. A baseline that nobody could read is no package of the project, but its name is known."
 
 	| found |
 	found := OrderedCollection new.
 	aComponent isLibrary ifTrue: [ ^ found ].
 	(aComponent origin isNotNil and: [ aComponent origin path isNotNil ]) ifTrue: [ found add: aComponent origin path asLowercase ].
-	aComponent packages select: [ :each | each name beginsWith: 'BaselineOf' ] thenDo: [ :each | found add: each name asLowercase ].
+	found addAll:
+		(aComponent packages collect: [ :each | each name asLowercase ] thenSelect: [ :each | each beginsWith: 'baselineof' ]).
+	aComponent isProject ifTrue: [
+		found addAll: (aComponent baselineNames asArray collect: [ :each | 'baselineof' , each asLowercase ]) ].
 	^ found
 ]
 

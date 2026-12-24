@@ -70,13 +70,16 @@ SbomDependencyGraph >> connect: aProject to: anEntry [
 
 { #category : 'private' }
 SbomDependencyGraph >> follow: aCollection of: aBaselineName [
+	"A package that has an address of its own comes from another project too"
 
 	| project baseline |
 	project := owners at: aBaselineName.
 	baseline := (baselines value: aBaselineName) ifNil: [ ^ self ].
 	baseline doubts do: [ :each | project addDoubt: each of: aBaselineName ].
+	(baseline undeclaredNamesReachedFrom: aCollection) do: [ :each |
+		project addDoubt: each , ' is asked for, and the baseline does not declare it' of: aBaselineName ].
 	(baseline entriesReachedFrom: aCollection)
-		select: [ :each | each isProject ]
+		select: [ :each | each isProject or: [ each address isNotNil ] ]
 		thenDo: [ :entry | self connect: project to: entry ]
 ]
 

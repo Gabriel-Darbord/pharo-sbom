@@ -32,7 +32,8 @@ Class {
 		'baselines',
 		'requests',
 		'pending',
-		'filesOfProjects'
+		'filesOfProjects',
+		'packageNames'
 	],
 	#category : 'SBOM-Checkout',
 	#package : 'SBOM',
@@ -79,7 +80,7 @@ SbomFolderScanner >> baselines: aCollectionOrNil [
 
 { #category : 'private' }
 SbomFolderScanner >> claim: aBaselineName for: aProject [
-	"Metacello loads one baseline of a name, so two repositories that offer it cannot both be loaded"
+	"Metacello loads one baseline of a name, so two repositories that offer it cannot both be loaded. The reason does not say the name, because one of the two can be private."
 
 	| owner |
 	aProject addBaselineName: aBaselineName.
@@ -90,7 +91,7 @@ SbomFolderScanner >> claim: aBaselineName for: aProject [
 		aProject } do: [ :each |
 			each dependencies:
 				(SbomFact unknownBecause:
-					 'Two repositories offer BaselineOf' , aBaselineName , ', and Metacello takes one of them when it loads') ]
+					 'Another repository offers a baseline of the same name, and Metacello takes one of them when it loads') ]
 ]
 
 { #category : 'accessing' }
@@ -170,17 +171,27 @@ SbomFolderScanner >> follow: aBaselineName of: aProject groups: aCollection [
 		addPackage: (SbomPackage named: 'BaselineOf' , aBaselineName).
 	(baseline entriesReachedFrom: aCollection) do: [ :entry |
 			entry isPackage
-				ifTrue: [ aProject addPackage: (SbomPackage named: entry name) ]
+				ifTrue: [ self followPackage: entry of: aBaselineName in: aProject ]
 				ifFalse: [ self followProject: entry from: aProject ] ]
+]
+
+{ #category : 'private' }
+SbomFolderScanner >> followPackage: anEntry of: aBaselineName in: aProject [
+	"A baseline can take one package from another repository"
+
+	| project names |
+	project := anEntry address ifNil: [ aProject ] ifNotNil: [ self ownerOf: anEntry in: aProject ].
+	project addPackage: (SbomPackage named: anEntry name).
+	names := self packageNamesOf: project.
+	(names isNil or: [ names includes: anEntry name ]) ifFalse: [
+		aProject addDoubt: 'The package ' , anEntry name , ' is not in the files of its repository' of: aBaselineName ]
 ]
 
 { #category : 'private' }
 SbomFolderScanner >> followProject: anEntry from: aProject [
 
 	| project |
-	project := (anEntry address = SbomBaselineReader sameRepository or: [ anEntry address = '' ])
-		           ifTrue: [ aProject ]
-		           ifFalse: [ self projectFor: anEntry ].
+	project := self ownerOf: anEntry in: aProject.
 	anEntry baselineName
 		ifNil: [ project dependencies: (SbomFact unknownBecause: 'The project has a configuration, and only baselines are read') ]
 		ifNotNil: [ :name | self ask: anEntry loads of: name in: project ]
@@ -221,6 +232,7 @@ SbomFolderScanner >> initialize [
 	baselines := Dictionary new.
 	requests := Dictionary new.
 	filesOfProjects := IdentityDictionary new.
+	packageNames := IdentityDictionary new.
 	pending := OrderedCollection new
 ]
 
@@ -282,6 +294,31 @@ SbomFolderScanner >> note: aCommit in: aProject [
 			aProject commit:
 				(SbomFact unknownBecause: 'Baselines ask for several versions of the project, and Metacello takes one of them when it loads') ].
 	^ aProject
+]
+
+{ #category : 'private' }
+SbomFolderScanner >> ownerOf: anEntry in: aProject [
+	"The project whose repository holds the entry"
+
+	^ (anEntry address = SbomBaselineReader sameRepository or: [ anEntry address = '' ])
+		  ifTrue: [ aProject ]
+		  ifFalse: [ self projectFor: anEntry ]
+]
+
+{ #category : 'private' }
+SbomFolderScanner >> packageNamesOf: aProject [
+	"The packages in the files of a project at its commit, or nil. The files of a dependency hold only its baselines, so the names come from its history."
+
+	^ packageNames at: aProject ifAbsentPut: [
+			  (self filesOf: aProject) ifNotNil: [ :source |
+					  aProject == self root
+						  ifTrue: [ source packageFiles packageNames asSet ]
+						  ifFalse: [
+								  | commits |
+								  commits := network historyOf: aProject origin.
+								  (commits namesIn: source directory of: (commits commitNamed: aProject commit value))
+									  collect: [ :each | each withoutSuffix: '.package' ]
+									  as: Set ] ] ]
 ]
 
 { #category : 'configuring' }

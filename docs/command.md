@@ -57,7 +57,8 @@ These things count as unknown:
 - the origin or the commit of a project;
 - the origin of a package: nobody knows where it comes from;
 - the version of the virtual machine or of a native library;
-- for a folder, a baseline that could not be read to its end.
+- for a folder, a baseline that could not be read to its end, a group that no
+  baseline declares, or a package that is not in the files.
 
 A licence that is not known does not count, unless you ask for it with
 `--licences`: most native libraries come without the text of their licence.

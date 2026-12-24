@@ -105,10 +105,39 @@ SbomCommandTest >> testFormatAndOutput [
 ]
 
 { #category : 'tests' }
+SbomCommandTest >> testGroupThatDoesNotExist [
+
+	self assert: (self statusOf: #( '--show-private' '--groups' 'Servr' )) equals: 2.
+	self assert: (errors includesSubstring: 'Servr')
+]
+
+{ #category : 'tests' }
 SbomCommandTest >> testLicences [
 
 	self assert: (self statusOf: #( '--show-private' '--licences' )) equals: 2.
 	self assert: (errors includesSubstring: 'licence: The project has no licence file')
+]
+
+{ #category : 'tests' }
+SbomCommandTest >> testPrivateDependency [
+	"Neither the file nor the standard error names a private project that a public one needs"
+
+	planted delete.
+	planted := SbomPlantedRepository new.
+	planted cloneOf: Sbom repositoryUrl , '.git'.
+	planted commit: (planted
+			 baseline: 'Tool'
+			 body: 'spec package: ''Tool-Core''; baseline: ''Secret'' with: [ spec repository: ''github://hidden/vault:v1/src'' ]')
+		, (planted package: 'Tool-Core' method: '^ 1').
+	self assert: (self statusOf: #(  )) equals: 2.
+	self assert: (SbomDocument fromJson: output) subject name equals: 'pharo-sbom'.
+	{
+		output.
+		errors } do: [ :text |
+			self assert: (text includesSubstring: 'private-project-1').
+			#( 'secret' 'hidden/' 'vault' ) do: [ :each | self deny: (text asLowercase includesSubstring: each) ] ].
+	self assert: (self statusOf: #( '--show-private' )) equals: 2.
+	self assert: (errors includesSubstring: 'BaselineOfSecret was not read')
 ]
 
 { #category : 'tests' }

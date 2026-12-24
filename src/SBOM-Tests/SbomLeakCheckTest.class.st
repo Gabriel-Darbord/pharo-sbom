@@ -65,6 +65,20 @@ SbomLeakCheckTest >> testHiddenProject [
 ]
 
 { #category : 'tests' }
+SbomLeakCheckTest >> testHiddenProjectWithoutPackages [
+	"Nobody could read its baseline, and the name of the baseline is known all the same"
+
+	| project check |
+	project := SbomProject new.
+	project
+		name: 'Tool';
+		alias: 'private-project-1';
+		addBaselineName: 'Tool'.
+	check := SbomLeakCheck for: (SbomBill new components: { project }).
+	self assert: (check leakIn: 'BaselineOfTool was not read') isNotNil
+]
+
+{ #category : 'tests' }
 SbomLeakCheckTest >> testPlantedLeak [
 	"The message says where, and does not repeat what it found"
 

@@ -43,7 +43,7 @@ VM=/path/pharo IMAGE=/path/Pharo.image checks/changes/run.sh
 
 `checks/truth/run.sh` builds one image for each line of
 [cases.txt](../checks/truth/cases.txt): public projects, loaded by a tag, by a
-branch, by a tag that moves, and from a disk. `git` then says which commit each
+branch, by a tag that moves or was made again, and from a disk. `git` then says which commit each
 load had, and SBOM is not asked for it.
 
 The report counts how often each way to find a commit was right, silent or

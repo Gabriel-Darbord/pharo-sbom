@@ -3,10 +3,10 @@ I am one thing the bill says about a component, together with how it is known.
 
 A fact is:
 - *read*, when the image or a file says it;
-- *computed*, when several things that were read lead to it, and to nothing else;
-- *unknown*, with the reason. A guess is unknown too: it has no value here.
+- *computed*, when several things that were read lead to it, and none of them leaves another answer open. The explanation says which things;
+- *unknown*, with the reason. A guess is unknown too: it has no value here, even when it is a good one.
 
-My explanation is one sentence for the reader of the bill. It never holds a path or a private name, because it is written in the file.
+My explanation is one sentence for the reader of the bill. It never holds a path. It can name a baseline or a commit, so a hidden project keeps it out: see `SbomProject>>#shown:`.
 
 ```smalltalk
 (SbomFact read: '11e274d' from: 'Iceberg recorded it when it loaded the package') isKnown.

@@ -103,6 +103,16 @@ SbomHistory >> copyBaselinesIn: aPath of: aCommit into: aRoot [
 		thenDo: [ :each | self copy: each into: target ensureCreateDirectory ]
 ]
 
+{ #category : 'testing' }
+SbomHistory >> does: aCommitId leadTo: anotherId [
+	"Whether the history of the first commit holds the other one"
+
+	| start |
+	aCommitId = anotherId ifTrue: [ ^ true ].
+	start := (self revision: aCommitId) ifNil: [ ^ false ].
+	^ (self walkFrom: { start }) anySatisfy: [ :each | each id = anotherId ]
+]
+
 { #category : 'private' }
 SbomHistory >> entryAt: aPath of: aCommit [
 

@@ -21,6 +21,21 @@ SbomPrivacyTest >> projectAt: anAddress [
 ]
 
 { #category : 'tests' }
+SbomPrivacyTest >> testDownloadOfARepositoryThatIsPrivateNow [
+	"Everybody could read it on the day of the load. The server says what is true now."
+
+	| project package |
+	project := self projectAt: 'github://owner/tool:v1/src'.
+	package := SbomPackage named: 'Tool'.
+	package
+		origins: { project origin };
+		loadedAt: DateAndTime now.
+	project addPackage: package.
+	(SbomPrivacy network: SbomFakeNetwork new) protect: { project }.
+	self assert: project isHidden
+]
+
+{ #category : 'tests' }
 SbomPrivacyTest >> testDownloadWithoutAPassword [
 	"Monticello dates what it loads, and Iceberg does not"
 

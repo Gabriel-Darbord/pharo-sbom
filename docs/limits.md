@@ -7,11 +7,14 @@ A bill says what the image kept. These things are lost, or were never there.
 - **Several commits can have the same code.** A commit that changes only a page
   of documentation leaves the packages as they were. When nothing else decides,
   the commit is unknown, and the reason names the commits that are possible.
-- **A tag can be made again after the load.** When a full version such as
-  `v1.2.3` moves to another commit with the same code, SBOM names the new
-  commit. The code is right, the commit is not the one of the load.
-- **A commit can leave the server.** When it is gone, and one other commit with
-  the same code is still there, SBOM names the other one.
+- **A tag can be made again after the load**, even a full version such as
+  `v1.2.3`. So the commit that it names now does not decide. The reason says
+  which commit it is.
+- **A commit can leave the server.** When the tag or the branch of the load is
+  gone, or does not lead to the commit with the code any more, the commit is
+  unknown. One case leaves no sign: somebody takes the commit out of a branch,
+  and an older commit of the same branch has the same code. SBOM then names the
+  older one. The code is right, the commit is not the one of the load.
 - **The code is compared, not the rest of the commit.** A bill says nothing
   about a file that is not Pharo code.
 

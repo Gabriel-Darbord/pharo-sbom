@@ -31,14 +31,6 @@ SbomCommitEvidence class >> image: anImage network: aNetwork [
 ]
 
 { #category : 'private' }
-SbomCommitEvidence >> commits: aCollection before: aDateAndTime [
-	"Without the commits made after the load. The clocks of two computers can differ, so one day more is left."
-
-	aDateAndTime ifNil: [ ^ aCollection ].
-	^ aCollection reject: [ :each | each time > (aDateAndTime + 1 day) ]
-]
-
-{ #category : 'private' }
 SbomCommitEvidence >> commitsOf: aHistory withCodeOf: aProject in: aPath [
 	"Many commits change nothing in the folder of the code, so I compare each content of the folder once"
 
@@ -92,6 +84,24 @@ SbomCommitEvidence >> list: aCollection [
 						  nextPutAll: ' and ';
 						  print: aCollection size - names size;
 						  nextPutAll: ' more' ] ]
+]
+
+{ #category : 'private' }
+SbomCommitEvidence >> oneOf: aCollection loadedAt: aDateAndTimeOrNil from: aText [
+	"The one commit of aCollection that the load can have taken, as a fact that aText explains. A commit made after the load was not loaded. The clocks of two computers can differ, so one made less than a day after it is neither taken nor left out."
+
+	| possible |
+	aCollection ifEmpty: [ ^ SbomFact unknownBecause: 'No commit of a branch or a tag has the code of the image' ].
+	aDateAndTimeOrNil ifNil: [
+			^ SbomFact unknownBecause:
+				  'The image does not say when the load was, so the commits with its code can be newer: ' , (self list: aCollection) ].
+	possible := aCollection reject: [ :each | each time > (aDateAndTimeOrNil + 1 day) ].
+	possible ifEmpty: [
+		^ SbomFact unknownBecause: 'Only commits made after the load have the code of the image: ' , (self list: aCollection) ].
+	possible size > 1 ifTrue: [ ^ SbomFact unknownBecause: 'Several commits have the code of the image: ' , (self list: possible) ].
+	possible first time > aDateAndTimeOrNil ifTrue: [
+		^ SbomFact unknownBecause: 'The one commit with the code of the image was made just after the load: ' , (self list: possible) ].
+	^ SbomFact compute: possible first id from: aText
 ]
 
 { #category : 'initialization' }

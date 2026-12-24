@@ -49,6 +49,12 @@ SbomBaselineReaderTest >> testAgreesWithMetacello [
 ]
 
 { #category : 'tests' }
+SbomBaselineReaderTest >> testBlockThatRunsItself [
+
+	self denyEmpty: (self read: '| again | again := [ true ifTrue: again. spec package: ''A'' ]. true ifTrue: again') doubts
+]
+
+{ #category : 'tests' }
 SbomBaselineReaderTest >> testCodeDoesNotRun [
 
 	| baseline |
@@ -88,6 +94,27 @@ SbomBaselineReaderTest >> testMethodsOfTheBaseline [
 ]
 
 { #category : 'tests' }
+SbomBaselineReaderTest >> testMethodsThatCallEachOther [
+
+	self denyEmpty:
+		(self read: 'self one: spec' with: #( #one: 'one: spec self other: spec' #other: 'other: spec self one: spec' )) doubts
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testNamesThatNothingDeclares [
+	"Metacello stops at such a name, so what it would load is not known"
+
+	| baseline |
+	baseline := self read:
+		            'spec package: ''A'' with: [ spec requires: ''Gone'' ]; package: ''B''; group: ''default'' with: #( ''B'' ); group: ''All'' with: #( ''A'' ''B'' )'.
+	self assertEmpty: (baseline undeclaredNamesReachedFrom: nil).
+	self assert: (baseline undeclaredNamesReachedFrom: #( 'All' )) asArray equals: #( 'Gone' ).
+	self assert: (baseline undeclaredNamesReachedFrom: #( 'Servr' 'B' )) asArray equals: #( 'Servr' ).
+	self assert: (baseline undeclaredNamesReachedFrom: #( 'ALL' )) asArray equals: #( 'Gone' ).
+	self assert: (self namesOf: (baseline entriesReachedFrom: #( 'ALL' ))) equals: #( 'A' 'B' )
+]
+
+{ #category : 'tests' }
 SbomBaselineReaderTest >> testPackagesAndGroups [
 
 	| baseline |
@@ -124,6 +151,31 @@ SbomBaselineReaderTest >> testSameRepository [
 			((self read: 'spec baseline: ''Part'' with: [ spec repository: (self packageRepositoryURLForSpec: spec) ]') entryNamed: 'Part')
 				address
 		equals: SbomBaselineReader sameRepository
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testTooLargeValues [
+	"A text that doubles at each turn, and a list of all the versions since a very old one"
+
+	self denyEmpty: (self read: '| name | name := ''ab''. (1 to: 90) do: [ :each | name := name , name ]. spec package: name') doubts.
+	self denyEmpty: (self read:
+			 '| list | list := #( 1 2 ). (1 to: 90) do: [ :each | list := { list. list } ]. list = list ifTrue: [ spec package: ''A'' ]')
+			doubts.
+	self denyEmpty: (self read: 'spec for: (self pharoVersionsFrom: -1000000000) do: [ spec package: ''A'' ]') doubts
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testTooManySteps [
+	"Each method calls the next one ten times, so to follow them all would never end"
+
+	| pairs |
+	pairs := (1 to: 20) flatCollect: [ :each |
+			         {
+				         ('step' , each asString , ':') asSymbol.
+				         ('step{1}: spec 1 to: 10 do: [ :i | ]. (1 to: 10) do: [ :i | self step{2}: spec ]' format: {
+						          each.
+						          (each + 1) }) } ].
+	self denyEmpty: (self read: 'self step1: spec' with: pairs) doubts
 ]
 
 { #category : 'tests' }

@@ -46,6 +46,23 @@ BaselineOfFirst >> core [ ^ ''First'' ]'
 ]
 
 { #category : 'tests' }
+SbomProjectFilesTest >> testBaselinesThatInheritFromEachOther [
+	"No image can hold them, and files can"
+
+	self
+		writeBaseline: 'First'
+		superclass: 'BaselineOfSecond'
+		methods: 'BaselineOfFirst >> baseline: spec [ <baseline> spec package: ''First'' ]'
+		in: 'src/'.
+	self
+		writeBaseline: 'Second'
+		superclass: 'BaselineOfFirst'
+		methods: ''
+		in: 'src/'.
+	self assert: (self files baselineNamed: 'Second' pharo: 14) packages size equals: 1
+]
+
+{ #category : 'tests' }
 SbomProjectFilesTest >> testCodeInAFolder [
 
 	self write: 'nothing' at: 'docs/index.md'.

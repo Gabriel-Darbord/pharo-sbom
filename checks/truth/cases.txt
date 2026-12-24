@@ -30,6 +30,9 @@ compatibility-moved-14|140|false|false|PharoBackwardCompatibility|github://jecis
 grease-moved-15|150|false|true|Grease|github://SeasideSt/Grease:v1.8.1/repository|Tests|v1.9.x|true
 xmlparser-moved-13|130|false|false|XMLParser|github://pharo-contributions/XML-XMLParser:v3.6.1/src||v3.6.x|false
 
+# By a full version that was made again since the load, on a commit with the same code
+compatibility-remade-15|150|false|false|PharoBackwardCompatibility|github://jecisc/PharoBackwardCompatibility:v1.20.0/src||v1.20.1|true
+
 # By a branch, or by nothing
 neojson-branch-14|140|false|false|NeoJSON|github://svenvc/NeoJSON:master/repository|||true
 petitparser-branch-15|150|false|false|PetitParser2|github://kursjan/petitparser2:master|||false

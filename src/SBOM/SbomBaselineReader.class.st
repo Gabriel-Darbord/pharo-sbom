@@ -10,6 +10,8 @@ SbomBaselineReader
 ```
 
 I follow literals, variables, blocks, joined strings, conditions on known values, loops over literal arrays, and messages to `self` whose method is in the baseline. For anything else that could change what the baseline declares, I note a doubt.
+
+A baseline can be written to keep its reader busy without end. So I do not enter a method that I am already in, and I count the messages I follow and the size of each value. At the limit I stop, and I note a doubt. The limits are `mostSteps` and `largestValue` on my class side.
 "
 Class {
 	#name : 'SbomBaselineReader',
@@ -19,15 +21,30 @@ Class {
 		'attributes',
 		'recorder',
 		'variables',
-		'selector',
 		'returned',
 		'undecided',
-		'pharoVersion'
+		'pharoVersion',
+		'selectors',
+		'steps'
 	],
 	#category : 'SBOM-Checkout',
 	#package : 'SBOM',
 	#tag : 'Checkout'
 }
+
+{ #category : 'accessing' }
+SbomBaselineReader class >> largestValue [
+	"The characters or elements that one value can have"
+
+	^ 10000
+]
+
+{ #category : 'accessing' }
+SbomBaselineReader class >> mostSteps [
+	"The messages that one baseline can send. A large one sends some hundreds."
+
+	^ 20000
+]
 
 { #category : 'instance creation' }
 SbomBaselineReader class >> readClass: aBaselineClass [
@@ -66,18 +83,17 @@ SbomBaselineReader >> baselineSelectors [
 
 { #category : 'evaluating' }
 SbomBaselineReader >> call: aSelector arguments: anArray [
-	"The value of a method of the baseline. A method that calls itself is not followed twice."
+	"The value of a method of the baseline. A method that calls itself, alone or through others, is not followed twice."
 
-	| outerVariables outerSelector method value |
+	| outerVariables method value |
 	method := [ OCParser parseMethod: (self sourceOf: aSelector) ]
 		          on: Error
 		          do: [ nil ].
-	(method isNil or: [ selector = aSelector ]) ifTrue: [
+	(method isNil or: [ selectors includes: aSelector ]) ifTrue: [
 			recorder doubt: aSelector.
 			^ undecided ].
 	outerVariables := variables.
-	outerSelector := selector.
-	selector := aSelector.
+	selectors addLast: aSelector.
 	variables := Dictionary new.
 	method arguments with: anArray do: [ :argument :each | variables at: argument name put: each ].
 	value := self valueOf: method body.
@@ -86,7 +102,7 @@ SbomBaselineReader >> call: aSelector arguments: anArray [
 		         ifFalse: [ self ].
 	returned := false.
 	variables := outerVariables.
-	selector := outerSelector.
+	selectors removeLast.
 	^ value
 ]
 
@@ -141,6 +157,14 @@ SbomBaselineReader >> doubt: aSelector arguments: arguments [
 	^ undecided
 ]
 
+{ #category : 'evaluating' }
+SbomBaselineReader >> giveUp [
+	"Somebody can write a baseline that keeps me busy without end. What comes after this has no value, so I stop soon."
+
+	recorder baseline addDoubt: 'The baseline takes more steps or larger values than any known one, so it was not read to its end'.
+	^ undecided
+]
+
 { #category : 'testing' }
 SbomBaselineReader >> isBlock: anObject [
 
@@ -167,6 +191,15 @@ SbomBaselineReader >> isUndecided: anObject [
 ]
 
 { #category : 'evaluating' }
+SbomBaselineReader >> keep: anObject [
+	"anObject, unless it is larger than what a baseline needs. A text that is joined to itself doubles each time."
+
+	^ (self sizeOf: anObject upTo: self class largestValue) < self class largestValue
+		  ifTrue: [ anObject ]
+		  ifFalse: [ self giveUp ]
+]
+
+{ #category : 'evaluating' }
 SbomBaselineReader >> laterValueOf: aNode [
 	"A block that reads aNode with the variables of now"
 
@@ -185,9 +218,9 @@ SbomBaselineReader >> loop: aBlock over: aCollection [
 
 	((self isBlock: aBlock) and: [ (self isLiteralCollection: aCollection) and: [ aBlock arguments size = 1 ] ]) ifFalse: [
 		^ self doubt: #do: arguments: { aBlock } ].
-	^ aCollection collect: [ :each |
-			  variables at: aBlock arguments first name put: each.
-			  self valueOf: aBlock ]
+	^ self keep: (aCollection collect: [ :each |
+				   variables at: aBlock arguments first name put: each.
+				   self valueOf: aBlock ])
 ]
 
 { #category : 'private' }
@@ -218,7 +251,7 @@ SbomBaselineReader >> readBaselineNamed: aString [
 	self noteCustomAttributes.
 	self baselineSelectors
 		ifEmpty: [ baseline addDoubt: 'The baseline has no method marked with <baseline>' ]
-		ifNotEmpty: [ :selectors | selectors do: [ :each | self call: each arguments: { recorder } ] ].
+		ifNotEmpty: [ :marked | marked do: [ :each | self call: each arguments: { recorder } ] ].
 	recorder runConditionalsFor: attributes.
 	^ baseline
 ]
@@ -227,6 +260,8 @@ SbomBaselineReader >> readBaselineNamed: aString [
 SbomBaselineReader >> send: aNode to: receiver [
 
 	| arguments |
+	steps := steps + 1.
+	steps > self class mostSteps ifTrue: [ ^ self giveUp ].
 	arguments := aNode arguments asArray collect: [ :each | self visit: each ].
 	receiver == recorder ifTrue: [
 			recorder receive: aNode selector arguments: arguments.
@@ -256,6 +291,8 @@ SbomBaselineReader >> setSources: aDictionary pharo: aNumber [
 		              ('pharo{1}.x' format: { aNumber }).
 		              ('pharo{1}.0.x' format: { aNumber }) }.
 	variables := Dictionary new.
+	selectors := OrderedCollection new.
+	steps := 0.
 	undecided := Object new.
 	returned := false
 ]
@@ -264,14 +301,30 @@ SbomBaselineReader >> setSources: aDictionary pharo: aNumber [
 SbomBaselineReader >> simpleValueOf: aSelector on: receiver arguments: arguments [
 	"The value of a message that only builds a string or an array, or compares"
 
+	| value |
 	(receiver isString and: [ #( ifEmpty: ifNotEmpty: ifEmpty:ifNotEmpty: ifNotEmpty:ifEmpty: ) includes: aSelector ]) ifTrue: [
 		^ self chooseEmpty: aSelector on: receiver from: arguments ].
 	(aSelector = #to: and: [ self isShortRangeFrom: receiver to: arguments first ]) ifTrue: [
 		^ (receiver to: arguments first) asArray ].
 	(self canCompute: aSelector on: receiver arguments: arguments) ifFalse: [ ^ self doubt: aSelector arguments: arguments ].
-	^ [ receiver perform: aSelector withArguments: arguments ]
-		  on: Error
-		  do: [ undecided ]
+	value := [ receiver perform: aSelector withArguments: arguments ]
+		         on: Error
+		         do: [ undecided ].
+	^ self keep: value
+]
+
+{ #category : 'private' }
+SbomBaselineReader >> sizeOf: anObject upTo: aNumber [
+	"The characters and elements in anObject, counted no further than aNumber"
+
+	| size |
+	anObject isString ifTrue: [ ^ anObject size min: aNumber ].
+	anObject isArray ifFalse: [ ^ 1 ].
+	size := 1.
+	anObject do: [ :each |
+			size >= aNumber ifTrue: [ ^ aNumber ].
+			size := size + (self sizeOf: each upTo: aNumber - size) ].
+	^ size
 ]
 
 { #category : 'private' }
@@ -301,14 +354,14 @@ SbomBaselineReader >> valueOfArgument: anObject [
 SbomBaselineReader >> versionsFrom: aNumber [
 	"The attributes of all the versions of Pharo from aNumber to mine"
 
-	aNumber isNumber ifFalse: [ ^ undecided ].
+	(self isShortRangeFrom: aNumber to: pharoVersion) ifFalse: [ ^ undecided ].
 	^ (aNumber to: pharoVersion) asArray collect: [ :each | 'pharo{1}.x' format: { each } ]
 ]
 
 { #category : 'visiting' }
 SbomBaselineReader >> visitArrayNode: aNode [
 
-	^ aNode statements asArray collect: [ :each | self visit: each ]
+	^ self keep: (aNode statements asArray collect: [ :each | self visit: each ])
 ]
 
 { #category : 'visiting' }

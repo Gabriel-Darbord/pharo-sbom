@@ -3,7 +3,7 @@ I decide which projects a bill may name. A repository is public when one of thes
 - the build of Pharo loads it. `SbomPrivacy class>>#repositoriesOfPharo` lists them;
 - it is the repository of this library, which each bill names as its tool;
 - its server shows it to somebody it does not know;
-- Monticello downloaded it from GitHub, which it does without a name or a password.
+- the network is not allowed, and Monticello downloaded it from GitHub, which it does without a name or a password. This says that it was public on the day of the load. When the server can be asked, only its answer counts, because the repository can be private now.
 
 For anything else I do not know, so I am careful: I give the project an alias, such as `private-project-1`. A bill then holds neither its name, nor its address, nor its commit, nor the names of its packages.
 
@@ -67,6 +67,7 @@ SbomPrivacy >> protect: projects [
 
 { #category : 'accessing' }
 SbomPrivacy >> publicityOf: aProject [
+	"The server says what is true now. An old download counts only when nobody may ask the server."
 
 	aProject provenance isUnknown ifTrue: [ ^ aProject provenance ].
 	(self class repositoriesOfPharo includes: aProject origin key) ifTrue: [
@@ -74,7 +75,7 @@ SbomPrivacy >> publicityOf: aProject [
 	aProject origin key = (SbomOrigin fromAddress: Sbom repositoryUrl) key ifTrue: [
 		^ SbomFact read: true from: 'This is the library that made the bill' ].
 	(network referencesOf: aProject origin) ifNotNil: [ ^ SbomFact read: true from: 'The server shows the repository to everybody' ].
-	(self wasDownloaded: aProject) ifTrue: [
+	(network isAllowed not and: [ self wasDownloaded: aProject ]) ifTrue: [
 		^ SbomFact compute: true from: 'Monticello downloaded the project from GitHub without a name or a password' ].
 	^ SbomFact unknownBecause: 'Nothing shows that the repository is public. ' , network silence
 ]
