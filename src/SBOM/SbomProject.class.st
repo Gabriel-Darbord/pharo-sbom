@@ -208,6 +208,12 @@ SbomProject >> kind [
 	^ 'project'
 ]
 
+{ #category : 'testing' }
+SbomProject >> knowsNeeds [
+
+	^ dependencies isKnown
+]
+
 { #category : 'accessing' }
 SbomProject >> loadedAt [
 	"The first moment one of my packages was loaded, or nil when Monticello did not keep it"

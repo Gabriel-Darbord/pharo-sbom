@@ -52,6 +52,13 @@ SbomBill >> createdAt: aDateAndTime [
 ]
 
 { #category : 'accessing' }
+SbomBill >> documentIn: aSpecVersion [
+	"The CycloneDX file in that version of the format, from '1.4' to '1.7'"
+
+	^ SbomDocumentWriter write: self in: aSpecVersion
+]
+
+{ #category : 'accessing' }
 SbomBill >> everything [
 	"The subject, when it is a project, and the components"
 
@@ -81,6 +88,13 @@ SbomBill >> isComplete [
 ]
 
 { #category : 'accessing' }
+SbomBill >> json [
+	"The CycloneDX file in the newest version of the format"
+
+	^ (self documentIn: SbomDocument specVersions last) json
+]
+
+{ #category : 'accessing' }
 SbomBill >> libraries [
 
 	^ components select: [ :each | each isLibrary ]
@@ -97,6 +111,13 @@ SbomBill >> name [
 SbomBill >> name: aString [
 
 	name := aString
+]
+
+{ #category : 'accessing' }
+SbomBill >> packages [
+	"The packages of all components"
+
+	^ self everything flatCollect: [ :each | each packages ]
 ]
 
 { #category : 'printing' }
@@ -118,13 +139,28 @@ SbomBill >> projects [
 ]
 
 { #category : 'accessing' }
-SbomBill >> roots [
-	"What nothing else in the bill needs"
+SbomBill >> reachFrom: aComponent in: aSet [
 
-	| needed |
+	(aSet includes: aComponent) ifTrue: [ ^ self ].
+	aSet add: aComponent.
+	aComponent needs do: [ :each | self reachFrom: each in: aSet ]
+]
+
+{ #category : 'accessing' }
+SbomBill >> roots [
+	"What nothing else in the bill needs. Of components that need each other, the first one counts."
+
+	| needed roots reached |
 	needed := IdentitySet new.
 	self everything do: [ :each | needed addAll: each needs ].
-	^ self everything reject: [ :each | needed includes: each ]
+	roots := (self everything reject: [ :each | needed includes: each ]) asOrderedCollection.
+	reached := IdentitySet new.
+	roots do: [ :each | self reachFrom: each in: reached ].
+	self everything do: [ :each |
+			(reached includes: each) ifFalse: [
+					roots add: each.
+					self reachFrom: each in: reached ] ].
+	^ roots asArray
 ]
 
 { #category : 'accessing' }

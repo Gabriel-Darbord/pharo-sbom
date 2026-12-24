@@ -114,6 +114,13 @@ SbomComponent >> kind [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'testing' }
+SbomComponent >> knowsNeeds [
+	"Whether everything I need is in `needs`"
+
+	^ false
+]
+
 { #category : 'accessing' }
 SbomComponent >> licence [
 	"The SPDX name of my licence"
@@ -163,6 +170,13 @@ SbomComponent >> packageUrl [
 	"My package URL, or nil when nothing says where I come from"
 
 	^ nil
+]
+
+{ #category : 'accessing' }
+SbomComponent >> packages [
+	"The Pharo packages that I hold"
+
+	^ #(  )
 ]
 
 { #category : 'printing' }

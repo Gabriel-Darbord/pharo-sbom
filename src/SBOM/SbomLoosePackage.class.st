@@ -44,3 +44,9 @@ SbomLoosePackage >> package: aPackage [
 	package := aPackage.
 	name := aPackage name
 ]
+
+{ #category : 'accessing' }
+SbomLoosePackage >> packages [
+
+	^ { package }
+]

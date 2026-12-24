@@ -8,6 +8,28 @@ Class {
 	#package : 'SBOM-Tests'
 }
 
+{ #category : 'tests' }
+SbomTest >> assertNothingPrivateIn: aBill except: aCollection [
+
+	| everything |
+	everything := {
+		              planted folder pathString.
+		              planted folder basename.
+		              FileLocator home asFileReference pathString.
+		              FileLocator imageDirectory asFileReference pathString.
+		              'somebody'.
+		              'secret'.
+		              'example.org'.
+		              'owner/tool'.
+		              'Tool-Core'.
+		              'BaselineOfTool' }.
+	SbomDocument specVersions do: [ :version |
+			| json |
+			json := (aBill documentIn: version) json.
+			(everything difference: aCollection) do: [ :each |
+				self deny: (json includesSubstring: each) description: each , ' is in the file' ] ]
+]
+
 { #category : 'running' }
 SbomTest >> image [
 	"One of Pharo's packages, one of a public project, one of the private project in the clone, and one made by hand"
@@ -86,4 +108,39 @@ SbomTest >> testImageWithPrivateNames [
 		         yourself) ofImage.
 	self assertCollection: (bill projects collect: [ :each | each displayName ]) includesAll: #( 'tool' ).
 	self assert: (bill projects detect: [ :each | each name = 'tool' ]) origin repositoryUrl equals: 'https://example.org/owner/tool'
+]
+
+{ #category : 'tests' }
+SbomTest >> testNothingPrivateInAFile [
+	"A project loaded from a clone on the disk, whose address holds a name and a password"
+
+	self assertNothingPrivateIn: (Sbom new image: self image) ofImage except: #(  ).
+	self assertNothingPrivateIn: (Sbom new ofFolder: planted folder) except: #(  )
+]
+
+{ #category : 'tests' }
+SbomTest >> testPrivateNamesOnRequest [
+	"The names were asked for. The path, the user and the password never are."
+
+	| asked |
+	asked := #( 'example.org' 'owner/tool' 'Tool-Core' 'BaselineOfTool' ).
+	self
+		assertNothingPrivateIn: (Sbom new
+				 image: self image;
+				 showPrivate;
+				 yourself) ofImage
+		except: asked.
+	self assertNothingPrivateIn: (Sbom new showPrivate ofFolder: planted folder) except: asked
+]
+
+{ #category : 'tests' }
+SbomTest >> testSameImageGivesTheSameFile [
+
+	| one other |
+	one := (Sbom new image: self image) ofImage.
+	other := (Sbom new image: self image) ofImage.
+	other
+		createdAt: one createdAt;
+		serialNumber: one serialNumber.
+	self assert: one json equals: other json
 ]
