@@ -1,0 +1,48 @@
+# The cases of the truth check, one for each image:
+#
+# name | Pharo | Iceberg takes part | recorder | baseline | address | loads | pretend | clean
+#
+# loads: groups and packages, with commas. Empty: the default group.
+# pretend: the tag that the image keeps in the place of the one that was loaded,
+#   as if the tag had moved after the load.
+# clean: whether to delete the downloads that Metacello left on disk.
+
+# By a tag that people do not move
+neojson-tag-13|130|false|false|NeoJSON|github://svenvc/NeoJSON:v17/repository|||false
+neocsv-tag-14|140|false|false|NeoCSV|github://svenvc/NeoCSV:v15/repository|||false
+ztimestamp-tag-15|150|false|false|ZTimestamp|github://svenvc/ztimestamp:v25/repository|||true
+mocketry-iceberg-14|140|true|false|Mocketry|github://dionisiydk/Mocketry:v7.0.4|||false
+buoy-iceberg-13|130|true|false|Buoy|github://ba-st/Buoy:v8.5.0/source|||false
+xmlparser-tag-14|140|false|false|XMLParser|github://pharo-contributions/XML-XMLParser:v3.6.2/src|||true
+talents-tag-15|150|false|false|Talents|github://pharo-contributions/pharo-talents:v4.0.1/src|||false
+mustache-iceberg-15|150|true|false|Mustache|github://noha/mustache:v1.4/repository|||false
+
+# By a tag that moves
+grease-moving-13|130|false|false|Grease|github://SeasideSt/Grease:v1.9.x/repository|Tests||false
+grease-moving-15|150|false|false|Grease|github://SeasideSt/Grease:v1.9.x/repository|Tests||false
+compatibility-moving-14|140|false|false|PharoBackwardCompatibility|github://jecisc/PharoBackwardCompatibility:v1.x.x/src|||true
+famix-moving-15|150|true|false|Famix|github://moosetechnology/Famix:v1.x.x/src|Basic||false
+xmlparser-moving-14|140|false|true|XMLParser|github://pharo-contributions/XML-XMLParser:v3.6.x/src|||true
+
+# By a tag that moved since the load
+compatibility-moved-13|130|false|false|PharoBackwardCompatibility|github://jecisc/PharoBackwardCompatibility:v1.8.0/src||v1.x.x|true
+compatibility-moved-14|140|false|false|PharoBackwardCompatibility|github://jecisc/PharoBackwardCompatibility:v1.7.0/src||v1.x.x|true
+grease-moved-15|150|false|true|Grease|github://SeasideSt/Grease:v1.8.1/repository|Tests|v1.9.x|true
+xmlparser-moved-13|130|false|false|XMLParser|github://pharo-contributions/XML-XMLParser:v3.6.1/src||v3.6.x|false
+
+# By a full version that was made again since the load, on a commit with the same code
+compatibility-remade-15|150|false|false|PharoBackwardCompatibility|github://jecisc/PharoBackwardCompatibility:v1.20.0/src||v1.20.1|true
+
+# By a branch, or by nothing
+neojson-branch-14|140|false|false|NeoJSON|github://svenvc/NeoJSON:master/repository|||true
+petitparser-branch-15|150|false|false|PetitParser2|github://kursjan/petitparser2:master|||false
+methodproxies-branch-13|130|true|false|MethodProxies|github://pharo-contributions/MethodProxies:master/src|||false
+ztimestamp-nothing-14|140|false|false|ZTimestamp|github://svenvc/ztimestamp/repository|||false
+soil-branch-15|150|false|true|Soil|github://ApptiveGrid/Soil:main/src|||true
+talents-branch-13|130|false|true|Talents|github://pharo-contributions/pharo-talents:master/src|||true
+
+# From a clone on the disk
+neocsv-disk-13|130|false|false|NeoCSV|disk:https://github.com/svenvc/NeoCSV.git@v15/repository|||false
+buoy-disk-13|130|true|false|Buoy|disk:https://github.com/ba-st/Buoy.git@v8.4.0/source|||false
+xmlparser-disk-14|140|false|false|XMLParser|disk:https://github.com/pharo-contributions/XML-XMLParser.git@v3.6.2/src|||false
+mocketry-disk-15|150|false|true|Mocketry|disk:https://github.com/dionisiydk/Mocketry.git@v7.0.3|||false

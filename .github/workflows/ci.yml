@@ -1,0 +1,81 @@
+name: CI
+
+# Every push and pull request runs this workflow, so its gate always reports.
+# changes.yml tells whether the jobs read what the change touches. The jobs
+# that no merge waits for run in optional.yml.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.pharo == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { smalltalk: Pharo64-13, command: clap sbom }
+          - { smalltalk: Pharo64-14, command: sbom }
+    name: ${{ matrix.smalltalk }}
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hpi-swa/setup-smalltalkCI@c0a3a3b942ac515b6c3846ca2f65802d353757ef # 1.6.3
+        with:
+          smalltalk-image: ${{ matrix.smalltalk }}
+      - name: Run the tests
+        run: smalltalkci -s ${{ matrix.smalltalk }}
+        shell: bash
+        timeout-minutes: 15
+      - name: Get cyclonedx-cli
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/cyclonedx" https://github.com/CycloneDX/cyclonedx-cli/releases/download/v0.33.1/cyclonedx-linux-x64
+          echo "bfc8b2538da86fe239bc53658bbb63c1c8c510a293c1e6891aa5bea5d3c58746  $RUNNER_TEMP/cyclonedx" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/cyclonedx"
+      - name: Check the format
+        run: VM="$SMALLTALK_CI_VM" IMAGE="$SMALLTALK_CI_IMAGE" CYCLONEDX="$RUNNER_TEMP/cyclonedx" checks/format/run.sh "$RUNNER_TEMP/format"
+        env:
+          COMMAND: ${{ matrix.command }}
+          JOBS: 4
+        timeout-minutes: 10
+      - name: Check the changes
+        run: VM="$SMALLTALK_CI_VM" IMAGE="$SMALLTALK_CI_IMAGE" checks/changes/run.sh
+        timeout-minutes: 10
+      # The checkout is the one place where the right commit is known here.
+      - name: Check the commit of this project
+        run: |
+          status=0
+          "$SMALLTALK_CI_VM" --headless "$SMALLTALK_CI_IMAGE" ${{ matrix.command }} --network --output "$RUNNER_TEMP/bom.json" || status=$?
+          test "$status" = 0 || test "$status" = 2
+          jq -e --arg commit "$GITHUB_SHA" 'any(.components[]; (.purl // "") | endswith("pharo-sbom@" + $commit))' "$RUNNER_TEMP/bom.json"
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sbom-${{ matrix.smalltalk }}
+          path: ${{ runner.temp }}/bom.json
+
+  # The one check to require: it passes when every job above passed, or was
+  # skipped because the change touches nothing it checks. A skipped matrix job
+  # reports under its unexpanded name, so requiring the matrix's own names
+  # would wait forever.
+  gate:
+    name: All jobs passed
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every job
+        run: test "${{ needs.changes.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}" = true
