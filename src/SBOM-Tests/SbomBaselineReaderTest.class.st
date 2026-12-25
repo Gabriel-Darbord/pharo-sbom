@@ -135,6 +135,24 @@ SbomBaselineReaderTest >> testNamesThatNothingDeclares [
 ]
 
 { #category : 'tests' }
+SbomBaselineReaderTest >> testNotEmptyIsNotSent [
+	"Pharo 15 prints a warning when somebody sends notEmpty, and the bill can go to the same output"
+
+	| baseline warnings |
+	warnings := OrderedCollection new.
+	[
+		baseline := self read:
+			            '#( ''A'' ) notEmpty ifTrue: [ spec package: ''Tool'' ]. '''' isNotEmpty ifTrue: [ spec package: ''Other'' ]' ]
+		on: Deprecation
+		do: [ :warning |
+				warnings add: warning messageText.
+				warning resume ].
+	self assertEmpty: warnings.
+	self assert: (self namesOf: baseline packages) equals: #( 'Tool' ).
+	self assertEmpty: baseline doubts
+]
+
+{ #category : 'tests' }
 SbomBaselineReaderTest >> testNothingIsReadAfterTheLastStep [
 
 	| baseline |

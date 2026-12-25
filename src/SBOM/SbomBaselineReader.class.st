@@ -126,7 +126,7 @@ SbomBaselineReader >> canCompute: aSelector on: receiver arguments: arguments [
 	receiver isNumber ifTrue: [
 			^ (#( #< #> #'<=' #'>=' #= #'~=' #+ #- between:and: asString printString ) includes: aSelector) and: [
 				  arguments allSatisfy: [ :each | each isNumber ] ] ].
-	^ (#( #, asString asSymbol asArray #= #'~=' isEmpty notEmpty first last ) includes: aSelector) and: [
+	^ (#( #, asString asSymbol asArray #= #'~=' isEmpty isNotEmpty first last ) includes: aSelector) and: [
 			  (receiver isString or: [ self isLiteralCollection: receiver ]) and: [
 				  arguments allSatisfy: [ :each | each isString or: [ self isLiteralCollection: each ] ] ] ]
 ]
@@ -331,6 +331,8 @@ SbomBaselineReader >> simpleValueOf: aSelector on: receiver arguments: arguments
 	"The value of a message that only builds a string or an array, or compares"
 
 	| value |
+	aSelector = #notEmpty ifTrue: [ "Pharo 15 prints a warning when it is sent"
+		^ self simpleValueOf: #isNotEmpty on: receiver arguments: arguments ].
 	(receiver isString and: [ #( ifEmpty: ifNotEmpty: ifEmpty:ifNotEmpty: ifNotEmpty:ifEmpty: ) includes: aSelector ]) ifTrue: [
 		^ self chooseEmpty: aSelector on: receiver from: arguments ].
 	(aSelector = #to: and: [ self isShortRangeFrom: receiver to: arguments first ]) ifTrue: [
