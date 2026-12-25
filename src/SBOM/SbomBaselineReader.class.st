@@ -11,7 +11,7 @@ SbomBaselineReader
 
 I follow literals, variables, blocks, joined strings, conditions on known values, loops over literal arrays, and messages to `self` whose method is in the baseline. For anything else that could change what the baseline declares, I note a doubt.
 
-A baseline can be written to keep its reader busy without end. So I do not enter a method that I am already in, and I count the messages I follow and the size of each value. At the limit I stop, and I note a doubt. The limits are `mostSteps` and `largestValue` on my class side.
+A baseline can be written to keep its reader busy without end. So I do not enter a method that I am already in, I parse each method once, and I count steps. Each part of the code that I look at is a step, each time I look at it, and a large value takes more steps than a small one. When there are too many, or when one value is too large, I note a doubt and stop there. The limits are `mostSteps` and `largestValue` on my class side.
 "
 Class {
 	#name : 'SbomBaselineReader',
@@ -25,7 +25,9 @@ Class {
 		'undecided',
 		'pharoVersion',
 		'selectors',
-		'steps'
+		'steps',
+		'methods',
+		'stop'
 	],
 	#category : 'SBOM-Checkout',
 	#package : 'SBOM',
@@ -41,7 +43,7 @@ SbomBaselineReader class >> largestValue [
 
 { #category : 'accessing' }
 SbomBaselineReader class >> mostSteps [
-	"The messages that one baseline can send. A large one sends some hundreds."
+	"The parts of its code that one baseline can make me look at. A large one takes one or two thousand."
 
 	^ 20000
 ]
@@ -73,6 +75,19 @@ SbomBaselineReader class >> sameRepository [
 	^ 'same-repository'
 ]
 
+{ #category : 'testing' }
+SbomBaselineReader >> asksVersionOfPharo: aNode [
+	"`SystemVersion current major` or `Smalltalk version major`"
+
+	| system |
+	(aNode selector = #major and: [ aNode receiver isMessage ]) ifFalse: [ ^ false ].
+	system := aNode receiver receiver.
+	^ system isVariable and: [
+			  #( #( 'SystemVersion' #current ) #( 'Smalltalk' #version ) ) includes: {
+					  system name.
+					  aNode receiver selector } ]
+]
+
 { #category : 'private' }
 SbomBaselineReader >> baselineSelectors [
 
@@ -86,9 +101,7 @@ SbomBaselineReader >> call: aSelector arguments: anArray [
 	"The value of a method of the baseline. A method that calls itself, alone or through others, is not followed twice."
 
 	| outerVariables method value |
-	method := [ OCParser parseMethod: (self sourceOf: aSelector) ]
-		          on: Error
-		          do: [ nil ].
+	method := self methodNamed: aSelector.
 	(method isNil or: [ selectors includes: aSelector ]) ifTrue: [
 			recorder doubt: aSelector.
 			^ undecided ].
@@ -159,10 +172,10 @@ SbomBaselineReader >> doubt: aSelector arguments: arguments [
 
 { #category : 'evaluating' }
 SbomBaselineReader >> giveUp [
-	"Somebody can write a baseline that keeps me busy without end. What comes after this has no value, so I stop soon."
+	"Somebody can write a baseline that keeps me busy without end. I leave it where I am."
 
 	recorder baseline addDoubt: 'The baseline takes more steps or larger values than any known one, so it was not read to its end'.
-	^ undecided
+	stop value
 ]
 
 { #category : 'testing' }
@@ -194,9 +207,9 @@ SbomBaselineReader >> isUndecided: anObject [
 SbomBaselineReader >> keep: anObject [
 	"anObject, unless it is larger than what a baseline needs. A text that is joined to itself doubles each time."
 
-	^ (self sizeOf: anObject upTo: self class largestValue) < self class largestValue
-		  ifTrue: [ anObject ]
-		  ifFalse: [ self giveUp ]
+	(self sizeOf: anObject upTo: self class largestValue) < self class largestValue ifFalse: [ self giveUp ].
+	self weigh: anObject.
+	^ anObject
 ]
 
 { #category : 'evaluating' }
@@ -224,6 +237,16 @@ SbomBaselineReader >> loop: aBlock over: aCollection [
 ]
 
 { #category : 'private' }
+SbomBaselineReader >> methodNamed: aSelector [
+	"The parsed method, or nil when nobody can read it. A baseline can call it many times."
+
+	^ methods at: aSelector ifAbsentPut: [
+			  [ OCParser parseMethod: (self sourceOf: aSelector) ]
+				  on: Error
+				  do: [ nil ] ]
+]
+
+{ #category : 'private' }
 SbomBaselineReader >> noteCustomAttributes [
 	"A baseline can add names to those of Pharo, usually after a look at the system"
 
@@ -238,7 +261,10 @@ SbomBaselineReader >> noteCustomAttributes [
 { #category : 'testing' }
 SbomBaselineReader >> reachesSpec: aBlockNode [
 
-	^ aBlockNode allChildren anySatisfy: [ :each |
+	| nodes |
+	nodes := aBlockNode allChildren.
+	self takeSteps: nodes size.
+	^ nodes anySatisfy: [ :each |
 		  each isVariable and: [ (variables at: each name ifAbsent: [ nil ]) == recorder or: [ each name = 'self' ] ] ]
 ]
 
@@ -248,6 +274,7 @@ SbomBaselineReader >> readBaselineNamed: aString [
 	| baseline |
 	baseline := SbomBaseline new name: aString.
 	recorder := SbomBaselineRecorder reader: self baseline: baseline.
+	stop := [ ^ baseline ].
 	self noteCustomAttributes.
 	self baselineSelectors
 		ifEmpty: [ baseline addDoubt: 'The baseline has no method marked with <baseline>' ]
@@ -260,9 +287,10 @@ SbomBaselineReader >> readBaselineNamed: aString [
 SbomBaselineReader >> send: aNode to: receiver [
 
 	| arguments |
-	steps := steps + 1.
-	steps > self class mostSteps ifTrue: [ ^ self giveUp ].
+	self takeSteps: 1.
 	arguments := aNode arguments asArray collect: [ :each | self visit: each ].
+	self weigh: receiver.
+	arguments do: [ :each | self weigh: each ].
 	receiver == recorder ifTrue: [
 			recorder receive: aNode selector arguments: arguments.
 			^ recorder ].
@@ -290,6 +318,7 @@ SbomBaselineReader >> setSources: aDictionary pharo: aNumber [
 	attributes := #( 'common' 'squeakCommon' 'pharo' ) , {
 		              ('pharo{1}.x' format: { aNumber }).
 		              ('pharo{1}.0.x' format: { aNumber }) }.
+	methods := Dictionary new.
 	variables := Dictionary new.
 	selectors := OrderedCollection new.
 	steps := 0.
@@ -334,6 +363,13 @@ SbomBaselineReader >> sourceOf: aSelector [
 ]
 
 { #category : 'evaluating' }
+SbomBaselineReader >> takeSteps: aNumber [
+
+	steps := steps + aNumber.
+	steps > self class mostSteps ifTrue: [ self giveUp ]
+]
+
+{ #category : 'evaluating' }
 SbomBaselineReader >> valueOf: aNode [
 	"The value of a node, or of the statements of a block"
 
@@ -356,6 +392,13 @@ SbomBaselineReader >> versionsFrom: aNumber [
 
 	(self isShortRangeFrom: aNumber to: pharoVersion) ifFalse: [ ^ undecided ].
 	^ (aNumber to: pharoVersion) asArray collect: [ :each | 'pharo{1}.x' format: { each } ]
+]
+
+{ #category : 'visiting' }
+SbomBaselineReader >> visit: aNode [
+
+	self takeSteps: 1.
+	^ super visit: aNode
 ]
 
 { #category : 'visiting' }
@@ -389,7 +432,10 @@ SbomBaselineReader >> visitCascadeNode: aNode [
 { #category : 'visiting' }
 SbomBaselineReader >> visitLiteralArrayNode: aNode [
 
-	^ aNode value
+	| value |
+	value := aNode value.
+	self weigh: value.
+	^ value
 ]
 
 { #category : 'visiting' }
@@ -401,7 +447,7 @@ SbomBaselineReader >> visitLiteralValueNode: aNode [
 { #category : 'visiting' }
 SbomBaselineReader >> visitMessageNode: aNode [
 
-	(#( 'SystemVersion current major' 'Smalltalk version major' ) includes: aNode formattedCode) ifTrue: [ ^ pharoVersion ].
+	(self asksVersionOfPharo: aNode) ifTrue: [ ^ pharoVersion ].
 	^ self send: aNode to: (self visit: aNode receiver)
 ]
 
@@ -443,4 +489,11 @@ SbomBaselineReader >> visitVariableNode: aNode [
 	aNode name = 'self' ifTrue: [ ^ self ].
 	aNode name = 'super' ifTrue: [ ^ undecided ].
 	^ variables at: aNode name ifAbsent: [ undecided ]
+]
+
+{ #category : 'evaluating' }
+SbomBaselineReader >> weigh: anObject [
+	"To compare or to copy a large value takes time, each time"
+
+	self takeSteps: (self sizeOf: anObject upTo: self class largestValue) // 100
 ]

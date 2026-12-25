@@ -52,16 +52,24 @@ SbomCheckoutEvidence >> factFor: aProject in: aClone history: aHistory [
 
 { #category : 'private' }
 SbomCheckoutEvidence >> factWithoutLogFor: aProject in: aClone history: aHistory [
-	"The clone was made again since the load, or its log does not go back so far"
+	"The clone was made again since the load, or its log does not go back so far. When it moved too, the commit of the load can be gone from it."
 
 	| fact |
 	fact := self
 		        oneOf: (self commitsOf: aHistory withCodeOf: aProject in: aClone directory)
 		        loadedAt: aProject loadedAt
-		        from: 'It is the only commit of the clone with the code of the image, and the clone still leads to it'.
-	^ (fact isUnknown or: [ aHistory does: 'HEAD' leadTo: fact value ])
+		        from: 'It is the only commit of the clone with the code of the image, and the clone is still at it'.
+	^ (fact isUnknown or: [ self isAt: fact value in: aHistory ])
 		  ifTrue: [ fact ]
-		  ifFalse: [ SbomFact unknownBecause: 'The clone is at a commit that does not lead to the only one with the code of the image' ]
+		  ifFalse: [
+				  SbomFact unknownBecause:
+					  'The clone is at another commit than the only one with the code of the image, and its log does not say where it was' ]
+]
+
+{ #category : 'testing' }
+SbomCheckoutEvidence >> isAt: aCommitId in: aHistory [
+
+	^ (aHistory commitNamed: 'HEAD') ifNil: [ false ] ifNotNil: [ :now | now id = aCommitId ]
 ]
 
 { #category : 'testing' }

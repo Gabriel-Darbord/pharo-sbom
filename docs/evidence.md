@@ -35,7 +35,7 @@ these witnesses in this order, and stops at the first that knows:
 4. **The clone** on the same computer that the project was loaded from. The log
    of git says where the clone was at the time of the load. The commit counts
    only when it holds the code of the image. When the log does not go back so
-   far, the code decides, as in the last way below.
+   far, the only commit with this code counts, if the clone is still at it.
 5. **The download** that Metacello left next to the image. The name of its
    folder holds the first digits of the commit. It counts only when its code is
    the code of the image.
@@ -43,9 +43,11 @@ these witnesses in this order, and stops at the first that knows:
    repository. The commit is known when all of this is true:
    - only one commit has this code;
    - it was made before the load;
-   - the tag or the branch that was asked for still leads to it: the commit is
-     in its history.
+   - the branch that was asked for still has it in its history, or the tag that
+     was asked for names it now.
 
+   A tag that names another commit now was made again since the load. The commit
+   that it named then can be gone from the server, so the answer is unknown.
    [One case](limits.md#about-commits) can still give another commit with the
    same code.
 
@@ -92,8 +94,8 @@ The project has something unknown, and the bill gives the reason, when:
 - a baseline does something that SBOM cannot follow;
 - a load asks for a group or a package that the baseline does not declare;
 - a package of the baseline is not in the files of the repository;
-- a baseline never ends, or takes far more steps than any known one. SBOM stops
-  there.
+- a baseline takes far more steps than any known one, or never ends. SBOM stops
+  there. Each part of the code counts, each time that SBOM looks at it.
 
 Without the network, the direct dependencies are listed, and their commits are
 unknown.

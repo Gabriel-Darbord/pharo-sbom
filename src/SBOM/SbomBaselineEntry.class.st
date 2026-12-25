@@ -22,7 +22,7 @@ Class {
 { #category : 'adding' }
 SbomBaselineEntry >> addNeeds: aCollection [
 
-	aCollection do: [ :each | (needs includes: each) ifFalse: [ needs add: each ] ]
+	aCollection do: [ :each | needs at: each put: each ]
 ]
 
 { #category : 'accessing' }
@@ -60,7 +60,7 @@ SbomBaselineEntry >> copyNamed: aString [
 SbomBaselineEntry >> initialize [
 
 	super initialize.
-	needs := OrderedCollection new
+	needs := OrderedDictionary new
 ]
 
 { #category : 'testing' }
@@ -103,7 +103,7 @@ SbomBaselineEntry >> name [
 { #category : 'accessing' }
 SbomBaselineEntry >> needs [
 
-	^ needs
+	^ needs keys
 ]
 
 { #category : 'copying' }
@@ -128,7 +128,8 @@ SbomBaselineEntry >> printOn: aStream [
 { #category : 'removing' }
 SbomBaselineEntry >> replaceNeeds: aCollection [
 
-	needs := aCollection asOrderedCollection
+	needs := OrderedDictionary new.
+	self addNeeds: aCollection
 ]
 
 { #category : 'initialization' }

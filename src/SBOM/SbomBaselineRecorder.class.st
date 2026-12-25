@@ -48,7 +48,9 @@ SbomBaselineRecorder >> baseline [
 
 { #category : 'recording' }
 SbomBaselineRecorder >> doubt: aSelector [
+	"A known baseline gives a few doubts, and thousands would take long to write down"
 
+	reader takeSteps: 20.
 	baseline addDoubt: 'The baseline sends ' , aSelector , ' with something that only running it would tell'
 ]
 
@@ -67,9 +69,12 @@ SbomBaselineRecorder >> during: anEntry read: aBlockNode [
 SbomBaselineRecorder >> namesIn: anObject [
 	"A baseline gives one name, or a collection of them"
 
-	^ (anObject isString or: [ anObject isCollection not ])
-		  ifTrue: [ { anObject asString } ]
-		  ifFalse: [ anObject asArray collect: [ :each | each asString ] ]
+	| names |
+	names := (anObject isString or: [ anObject isCollection not ])
+		         ifTrue: [ { anObject asString } ]
+		         ifFalse: [ anObject asArray collect: [ :each | each asString ] ].
+	reader takeSteps: names size.
+	^ names
 ]
 
 { #category : 'messages' }
@@ -172,6 +177,7 @@ SbomBaselineRecorder >> noteProject: aName [
 SbomBaselineRecorder >> noteProject: aName copyFrom: otherName with: aBlock [
 
 	(baseline entryNamed: otherName asString) ifNil: [ self doubt: #project:copyFrom:with: ] ifNotNil: [ :other |
+			reader takeSteps: other needs size.
 			baseline addEntry: (other copyNamed: aName asString).
 			self project: aName baseline: nil with: aBlock ]
 ]

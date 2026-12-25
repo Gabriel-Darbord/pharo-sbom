@@ -53,6 +53,12 @@ SbomReferences >> commitsStartingWith: aString [
 	^ found
 ]
 
+{ #category : 'testing' }
+SbomReferences >> hasTagNamed: aString [
+
+	^ commits includesKey: 'refs/tags/' , aString
+]
+
 { #category : 'accessing' }
 SbomReferences >> headBranch [
 	"The branch the server gives to somebody who names none, or nil"

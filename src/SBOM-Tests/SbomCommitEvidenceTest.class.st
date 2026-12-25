@@ -135,7 +135,7 @@ SbomCommitEvidenceTest >> testChangedPackageSaysNothing [
 
 { #category : 'tests' }
 SbomCommitEvidenceTest >> testCloneOnDisk [
-	"The log of the clone decides. Without it, the only commit with the code does, when the clone leads to it."
+	"The log of the clone decides. Without it, the only commit with the code does, when the clone is still at it."
 
 	| project fact |
 	project := self projectFrom: (SbomOrigin disk: (planted folder / 'src') fullName).
@@ -144,6 +144,13 @@ SbomCommitEvidenceTest >> testCloneOnDisk [
 	image code: (history codeOf: 'Tool' in: 'src' at: (history commitNamed: first)) of: 'Tool'.
 	self assert: (self find: project) isUnknown.
 	(planted folder / '.git' / 'logs') ensureDeleteAll.
+	self assert: (self find: project) isUnknown.
+	(planted folder / '.git' / 'HEAD')
+		ensureDelete;
+		writeStreamDo: [ :stream |
+				stream
+					nextPutAll: first;
+					lf ].
 	fact := self find: project.
 	self assert: fact value equals: first.
 	self deny: (fact explanation includesSubstring: planted folder basename)
@@ -296,13 +303,38 @@ SbomCommitEvidenceTest >> testServerRightAfterALoad [
 ]
 
 { #category : 'tests' }
-SbomCommitEvidenceTest >> testTagThatMoved [
-	"The image has the code of the first commit, and the tag names the third now. The server alone is wrong, and the finder is right."
+SbomCommitEvidenceTest >> testTagMadeAgain [
+	"Somebody released a commit that changes only a page, made the tag again on a later fix, and the first commit left the server. The code is that of its parent, which was not loaded."
 
-	| project |
+	| fix project fact |
+	fix := planted commit: (self filesAnswering: 4) at: DateAndTime now - 1 day.
+	history release.
+	history := planted history.
+	network
+		at: address
+		references: {
+				('refs/tags/v1.2.3' -> fix).
+				('refs/heads/main' -> fix).
+				('HEAD' -> fix) }
+		history: history.
+	project := self projectAt: 'v1.2.3' withCodeOf: first.
+	fact := self find: project.
+	self assert: fact isUnknown.
+	self assert: (fact explanation includesSubstring: 'v1.2.3 names ' , (fix first: 10)).
+	self assert: (fact explanation includesSubstring: (first first: 10)).
+	self assert: (self find: (self projectAt: 'main' withCodeOf: first)) value equals: first
+]
+
+{ #category : 'tests' }
+SbomCommitEvidenceTest >> testTagThatMoved [
+	"The image has the code of the first commit, and the tag names the third now. The server alone is wrong. The finder names the first, and does not say that it was loaded."
+
+	| project fact |
 	project := self projectAt: 'v1.x.x' withCodeOf: first.
 	self assert: (self ask: SbomServerEvidence for: project) value equals: third.
-	self assert: (self find: project) value equals: first
+	fact := self find: project.
+	self assert: fact isUnknown.
+	self assert: (fact explanation includesSubstring: (first first: 10))
 ]
 
 { #category : 'tests' }

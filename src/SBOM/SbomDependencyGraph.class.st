@@ -76,8 +76,7 @@ SbomDependencyGraph >> follow: aCollection of: aBaselineName [
 	project := owners at: aBaselineName.
 	baseline := (baselines value: aBaselineName) ifNil: [ ^ self ].
 	baseline doubts do: [ :each | project addDoubt: each of: aBaselineName ].
-	(baseline undeclaredNamesReachedFrom: aCollection) do: [ :each |
-		project addDoubt: each , ' is asked for, and the baseline does not declare it' of: aBaselineName ].
+	self noteMissing: (baseline undeclaredNamesReachedFrom: aCollection) of: aBaselineName in: project.
 	(baseline entriesReachedFrom: aCollection)
 		select: [ :each | each isProject or: [ each address isNotNil ] ]
 		thenDo: [ :entry | self connect: project to: entry ]
@@ -90,6 +89,20 @@ SbomDependencyGraph >> followRequests [
 			| request |
 			request := pending removeFirst.
 			self follow: request value of: request key ]
+]
+
+{ #category : 'private' }
+SbomDependencyGraph >> noteMissing: aCollection of: aBaselineName in: aProject [
+	"The first names are enough for a reader. A baseline can ask for thousands."
+
+	| shown |
+	shown := aCollection size min: 5.
+	(aCollection first: shown) do: [ :each |
+		aProject addDoubt: each , ' is asked for, and the baseline does not declare it' of: aBaselineName ].
+	aCollection size > shown ifTrue: [
+			aProject
+				addDoubt: ('{1} more names are asked for, and the baseline does not declare them' format: { (aCollection size - shown) })
+				of: aBaselineName ]
 ]
 
 { #category : 'initialization' }

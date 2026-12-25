@@ -74,6 +74,26 @@ SbomBaselineReaderTest >> testDoubts [
 ]
 
 { #category : 'tests' }
+SbomBaselineReaderTest >> testLongMethodsCalledOften [
+	"Nothing in the long method is a message. To parse it once more, to look at a block without reading it, and to build a list take time too."
+
+	| assignments names |
+	assignments := String streamContents: [ :stream | 3000 timesRepeat: [ stream nextPutAll: 'a := 1. ' ] ].
+	names := String streamContents: [ :stream | 3000 timesRepeat: [ stream nextPutAll: ' Tool' ] ].
+	{
+		'self long'.
+		('3 foo: [ {1} ]' format: { assignments }).
+		('spec group: ''All'' with: #( {1} )' format: { names }) } do: [ :each |
+			| baseline time |
+			time := [
+				        baseline := self read: ('(1 to: 90) do: [ :i | (1 to: 90) do: [ :j | {1} ] ]' format: { each }) with: {
+						                    #long.
+						                    ('long ' , assignments) } ] timeToRun.
+			self assert: baseline doubts size equals: 1.
+			self assert: time < 10 seconds ]
+]
+
+{ #category : 'tests' }
 SbomBaselineReaderTest >> testMethodThatCallsItself [
 
 	self denyEmpty: (self read: 'self again: spec' with: #( #again: 'again: spec self again: spec' )) doubts
@@ -112,6 +132,19 @@ SbomBaselineReaderTest >> testNamesThatNothingDeclares [
 	self assert: (baseline undeclaredNamesReachedFrom: #( 'Servr' 'B' )) asArray equals: #( 'Servr' ).
 	self assert: (baseline undeclaredNamesReachedFrom: #( 'ALL' )) asArray equals: #( 'Gone' ).
 	self assert: (self namesOf: (baseline entriesReachedFrom: #( 'ALL' ))) equals: #( 'A' 'B' )
+]
+
+{ #category : 'tests' }
+SbomBaselineReaderTest >> testNothingIsReadAfterTheLastStep [
+
+	| baseline |
+	baseline := self read: 'spec package: ''Before''. self long. spec package: ''After''' with: {
+			            #long.
+			            (String streamContents: [ :stream |
+					             stream nextPutAll: 'long '.
+					             SbomBaselineReader mostSteps timesRepeat: [ stream nextPutAll: 'a := 1. ' ] ]) }.
+	self assert: (self namesOf: baseline packages) equals: #( 'Before' ).
+	self denyEmpty: baseline doubts
 ]
 
 { #category : 'tests' }

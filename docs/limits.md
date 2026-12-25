@@ -12,9 +12,11 @@ A bill says what the image kept. These things are lost, or were never there.
   which commit it is.
 - **A commit can leave the server.** When the tag or the branch of the load is
   gone, or does not lead to the commit with the code any more, the commit is
-  unknown. One case leaves no sign: somebody takes the commit out of a branch,
-  and an older commit of the same branch has the same code. SBOM then names the
-  older one. The code is right, the commit is not the one of the load.
+  unknown. The same is true when the tag names another commit now. One case
+  leaves no sign: the commit of the load is taken out of a branch, or its tag is
+  made again on an older commit, and that older commit has the same code. SBOM
+  then names the older one. The code is right, the commit is not the one of the
+  load.
 - **The code is compared, not the rest of the commit.** A bill says nothing
   about a file that is not Pharo code.
 
